@@ -33,7 +33,10 @@ function button(label, action) {
 }
 
 export function mountRunList(container, model, state, controls) {
-  const { searchInput, scopeInput, prevButton, nextButton, pageSummary, basket, message, compareMatchesButton, randomCompareButton, randomCountInput, randomFeedback } = controls;
+  const {
+    searchInput, scopeInput, prevButton, nextButton, pageSummary, comparisonSummary, message,
+    compareMatchesButton, randomCompareButton, randomCountInput, randomFeedback,
+  } = controls;
   let page = 0, lastFilter = "";
   if (randomCountInput && !randomCountInput.value) randomCountInput.value = "10";
   if (randomFeedback) randomFeedback.textContent = "";
@@ -47,16 +50,17 @@ export function mountRunList(container, model, state, controls) {
     pageSummary.textContent = `${result.total} results · Page ${page + 1} / ${result.pages} · ${PAGE_SIZE} rows per page`;
     prevButton.disabled = page === 0; nextButton.disabled = page + 1 === result.pages;
     message.textContent = snapshot.comparison_error;
-    basket.replaceChildren();
-    const matching = new Set(snapshot.filtered_run_ids);
-    for (const id of snapshot.comparison_run_ids) {
-      const item = node("span"); item.className = "comparison-chip";
-      const remove = button("×", () => state.removeComparison(id));
-      remove.setAttribute("aria-label", `Remove ${id}`);
-      item.append(button(`${id}${matching.has(id) ? "" : " (outside filter)"}`, () => state.inspectRun(id)), remove);
-      basket.append(item);
+    const matchingIds = new Set(snapshot.filtered_run_ids);
+    const comparisonIds = new Set(snapshot.comparison_run_ids);
+    let outsideCount = 0;
+    for (const id of comparisonIds) {
+      if (!matchingIds.has(id)) outsideCount++;
     }
-    if (!snapshot.comparison_run_ids.length) basket.append(node("span", "No comparisons yet. Add runs below or select a random sample."));
+    const count = comparisonIds.size;
+    const countLabel = count === 0 ? "No runs" : count === 1 ? "1 run" : `${count} runs`;
+    const filterNote = outsideCount ? ` · ${outsideCount} outside current filters` : "";
+    const summary = `${countLabel} in comparison${filterNote}`;
+    if (comparisonSummary.textContent !== summary) comparisonSummary.textContent = summary;
     compareMatchesButton.textContent = `Add all ${snapshot.filtered_run_ids.length} matching runs`;
     if (randomCompareButton) randomCompareButton.disabled = snapshot.filtered_run_ids.length === 0;
     const table = node("table"), head = node("thead"), header = node("tr"), body = node("tbody");
@@ -72,7 +76,7 @@ export function mountRunList(container, model, state, controls) {
       }
       const actions = node("td");
       actions.append(button("View evidence", () => state.inspectRun(run.run_id)));
-      const comparing = snapshot.comparison_run_ids.includes(run.run_id);
+      const comparing = comparisonIds.has(run.run_id);
       const compare = button(comparing ? "Remove from comparison" : "Add to comparison", () => comparing ? state.removeComparison(run.run_id) : state.addComparisons([run.run_id]));
       compare.dataset.action = "compare";
       actions.append(compare); row.append(actions); body.append(row);

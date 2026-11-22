@@ -1,7 +1,7 @@
 import { OBJECTIVES, PAIRS } from "./pareto.mjs";
 import { defaultAxisRanges, readBundle } from "./model.mjs";
 import { createViewState } from "../shared/state.mjs?v=unlimited-1";
-import { mountRunList } from "../shared/run_list.mjs?v=unlimited-1";
+import { mountRunList } from "../shared/run_list.mjs?v=comparison-summary-1";
 import { POLICY_COLORS, POLICY_SHAPES, stableConfigIndex } from "../shared/encoding.mjs?v=ink-1";
 import { configLabel, runLabel } from "../shared/labels.mjs";
 import { mountMatrix, renderFocusedPair } from "../3b/matrix.mjs?v=ink-24";
@@ -61,7 +61,8 @@ function loadBundle(bundle) {
     mountView3d($("view3d"), model, state),
     mountRunList($("run-list"), model, state, {
       searchInput: $("run-search"), scopeInput: $("run-scope"), prevButton: $("runs-prev"), nextButton: $("runs-next"),
-      pageSummary: $("runs-page"), basket: $("comparison-basket"), message: $("comparison-message"), compareMatchesButton: $("compare-matches"),
+      pageSummary: $("runs-page"), comparisonSummary: $("run-comparison-summary"),
+      message: $("comparison-message"), compareMatchesButton: $("compare-matches"),
       randomCompareButton: $("random-compare"), randomCountInput: $("random-count"), randomFeedback: $("random-feedback"),
     }),
   ];
@@ -308,8 +309,7 @@ async function populateInstanceMenu() {
     return null;
   }
 }
-function bundlePathFromLocation(catalog) {
-  const params = new URLSearchParams(globalThis.location?.search ?? "");
+function bundlePathFromLocation(catalog, params) {
   const instanceId = params.get("instance");
   if (instanceId) {
     const item = catalog?.groups?.flatMap((group) => group.items).find((entry) => entry.instance_id === instanceId);
@@ -317,6 +317,22 @@ function bundlePathFromLocation(catalog) {
     return item.bundle;
   }
   return LEGACY_BUNDLES[params.get("bundle")] ?? "../../examples/3a-demo/bundle.json";
+}
+
+function restorePairedRuns(params) {
+  const dqnIds = params.getAll("dqn_run_id");
+  const heuristicIds = params.getAll("heuristic_run_id");
+  if (!dqnIds.length && !heuristicIds.length) return;
+
+  const dqn = model.referenceRuns.find((run) => run.run_id === dqnIds[0] && run.policy_config_id === "dqn-fixed");
+  const heuristic = model.referenceRuns.find((run) => run.run_id === heuristicIds[0] && run.policy_config_id !== "dqn-fixed");
+  if (model.referenceStatus !== "complete" || params.get("instance") !== model.instance.instance_id
+      || dqnIds.length !== 1 || heuristicIds.length !== 1 || !dqn || !heuristic) {
+    $("controls-feedback").textContent = "Could not restore the paired runs. The instance is open without a comparison.";
+    return;
+  }
+  // The comparison state inspects its first run when opening a fresh instance.
+  state.compareRuns([dqn.run_id, heuristic.run_id]);
 }
 async function loadCatalogItem(item) {
   setMenuOpen(false);
@@ -388,11 +404,13 @@ $("export-csv").addEventListener("click", () => {
 });
 
 try {
+  const params = new URLSearchParams(globalThis.location?.search ?? "");
   const catalog = await populateInstanceMenu();
-  const path = bundlePathFromLocation(catalog);
+  const path = bundlePathFromLocation(catalog, params);
   const response = await fetch(path);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   loadBundle(await response.json());
+  restorePairedRuns(params);
 } catch (error) {
   notice(`Unable to load demo data: ${error.message}. Start a local HTTP server from the repository root.`, true);
 }

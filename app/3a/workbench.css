@@ -216,10 +216,7 @@ legend { padding: 0 8px 0 0; font-size: .8125rem; color: var(--ink); font-weight
 #run-search { min-width: 0; width: 100%; padding: 8px 10px; min-height: 36px; font-size: .8125rem; color: var(--ink); border-color: #c8c8c4; }
 #run-search::placeholder { color: #6e6e6a; opacity: 1; }
 .parallel-controls select { min-height: 36px; color: var(--ink); border-color: #c8c8c4; font-size: .8125rem; }
-.comparison-basket { margin: 12px 0 16px; gap: 8px; font-size: .8125rem; color: var(--muted); }
-.comparison-chip { background: #f4f4f2; border: 1px solid #d9d9d6; border-radius: 5px; padding: 0; max-width: 100%; }
-.comparison-chip button { margin: 0; border: 0; border-radius: 4px; background: transparent; padding: 6px 8px; font-size: .75rem; overflow-wrap: anywhere; min-width: 0; }
-.comparison-chip button:last-child { flex-shrink: 0; font-size: 1rem; min-width: 32px; }
+.run-comparison-summary { margin: 12px 0 16px; font-size: .8125rem; color: var(--muted); }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: .8125rem; }
 th { background: #f4f4f2; color: #1a1a1a; font-weight: 600; font-size: .75rem; }
