@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scheduling Trade-offs · Methodology</title>
+  <link rel="stylesheet" href="../research.css?v=rail-2">
+</head>
+<body class="research-page">
+  <a class="research-skip" href="#main-content">Skip to content</a>
+  <header class="research-header"><div class="research-header-inner">
+    <a class="research-wordmark" href="../">Scheduling Trade-offs</a>
+    <nav class="research-nav" aria-label="Research site">
+      <a href="../">Overview</a>
+      <a href="../3a/">Explore</a><a href="./" aria-current="page">Methodology</a>
+    </nav>
+  </div></header>
+
+  <main class="research-shell methods-main" id="main-content">
+    <div class="research-title">
+      <p class="research-meta">Evaluation protocol</p>
+      <h1>Methodology</h1>
+      <p>The technical methods used to build the matched runs, the three metrics, and the dominance labels. This project does not propose a new scheduling algorithm or a new chart type.</p>
+    </div>
+    <div class="methods-layout">
+      <aside class="methods-rail" aria-live="polite">
+        <p class="methods-rail-title" id="methods-section-label"><span class="methods-rail-text">Comparison unit</span></p>
+      </aside>
+      <div class="methods-content">
+        <section id="experimental-design">
+          <h2>Comparison unit</h2>
+          <p>One comparison uses one frozen task stream. The generator writes arrival times, compute demand, and upload and return sizes from a recorded seed. The simulator replays that file and does not resample the task list. All seven configurations on a workload read the same tasks.</p>
+          <p>Training, pilot, and held-out seeds are disjoint. The held-out set is 3 load levels × 12 streams × 7 configurations, which is 252 runs. The archived failure count is 0. The 36 held-out workloads are 12 low, 12 medium, and 12 high.</p>
+        </section>
+        <section id="simulator">
+          <h2>Simulator</h2>
+          <p>The simulator is a bounded discrete-event model, version <code>topic3-simulator-p2-1</code>. There are four destinations: three edge nodes and one cloud node. <code>edge-0</code> is colocated with the gateway and has no transfer. <code>edge-1</code>, <code>edge-2</code>, and <code>cloud-0</code> require upload before computation and a return transfer afterward.</p>
+          <p>A task is assigned once, on arrival. The policy cannot preempt a task or change its destination later, and it cannot see future arrivals. It sees tasks that have already arrived and the current queues. Each node has one FIFO compute server. Each nonlocal node has one FIFO transfer channel.</p>
+        </section>
+        <section id="heuristics">
+          <h2>Six heuristics</h2>
+          <p>The six heuristics share one interface, <code>choose(task, observable_state)</code>. Ties keep the fixed node order. The three Balanced settings are declared weightings of one score, not three separate algorithms.</p>
+          <div class="research-table-wrap">
+            <table class="research-table">
+              <thead><tr><th>Configuration</th><th>Rule</th></tr></thead>
+              <tbody>
+                <tr><td>Random</td><td>Choose uniformly among the four feasible destinations. The policy seed is 11.</td></tr>
+                <tr><td>Latency-first</td><td>Choose the destination with the shortest projected end-to-end completion time under the current queues.</td></tr>
+                <tr><td>Energy-first</td><td>Choose the destination with the lowest projected added computation and transfer energy.</td></tr>
+                <tr><td>Balanced-equal</td><td>Normalized score with weights (1/3, 1/3, 1/3) on makespan, energy, and latency.</td></tr>
+                <tr><td>Balanced-makespan</td><td>The same score with weights (0.6, 0.2, 0.2).</td></tr>
+                <tr><td>Balanced-energy</td><td>The same score with weights (0.2, 0.6, 0.2).</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The normalized score keeps each fraction together:</p>
+          <p class="method-formula stack" aria-label="Normalized score equals w sub M times makespan increase over s sub M, plus w sub E times task energy over s sub E, plus w sub L times task latency over s sub L.">
+            <span class="term">score = <em>w</em><sub>M</sub> · makespan increase / <em>s</em><sub>M</sub></span>
+            <span class="term">+ <em>w</em><sub>E</sub> · task energy / <em>s</em><sub>E</sub></span>
+            <span class="term">+ <em>w</em><sub>L</sub> · task latency / <em>s</em><sub>L</sub></span>
+          </p>
+          <p>The scales come only from the Random and Latency-first logs on the three training instances and the three pilot instances. Held-out runs were not used to set them.</p>
+          <p class="method-formula stack" aria-label="Recorded scales.">
+            <span class="term"><em>s</em><sub>M</sub> = 21.242007085004264</span>
+            <span class="term"><em>s</em><sub>E</sub> = 2.655653085448698</span>
+            <span class="term"><em>s</em><sub>L</sub> = 1.6571213496481065</span>
+          </p>
+        </section>
+        <section id="dqn">
+          <h2>Bounded DQN</h2>
+          <p>There is one learned policy. It has two ReLU hidden layers of 64 units and four linear action values, one for each destination. Training uses seed 8, exploration rate <span class="keep">ε = 0.1</span>, learning rate <span class="keep">0.001</span>, and at most 500 complete episodes. After each episode, the online weights are copied to the target network. The checkpoint is the online weights after episode 500. Intermediate checkpoints were not compared. No architecture search was run.</p>
+          <p>The complete-run target uses the same scales:</p>
+          <p class="method-formula" aria-label="R equals negative one third times the sum of M over s sub M, E over s sub E, and L over s sub L.">
+            <span class="term"><em>R</em> = −(1/3) · (<em>M</em> / <em>s</em><sub>M</sub> + <em>E</em> / <em>s</em><sub>E</sub> + <em>L</em> / <em>s</em><sub>L</sub>)</span>
+          </p>
+          <p>The discount is γ = 1, so the step rewards of one complete episode sum to <em>R</em>. Held-out inference is greedy and does not update weights. It uses checkpoint <code>provisional-dqn-seed8-episode500</code>. The network was not retrained from held-out outcomes.</p>
+        </section>
+        <section id="metrics">
+          <h2>Metrics</h2>
+          <p>Lower values are preferred for all three objectives. They are computed only after every task in the instance has completed.</p>
+          <ul>
+            <li><strong>Makespan M (s)</strong> is the latest task completion minus the earliest task arrival.</li>
+            <li><strong>Task-related energy E (J)</strong> sums modeled computation energy and transfer energy for the completed tasks. The continuous idle baseline of devices and networks is excluded.</li>
+            <li><strong>Mean end-to-end latency L (s)</strong> averages, across tasks, completion time minus arrival time.</li>
+          </ul>
+          <p>An independent function recomputes <em>M</em>, <em>E</em>, and <em>L</em> from the task list and the event log. It does not call the simulator’s own totals. A complete run whose stored values disagree with that rebuild is rejected. Dominance uses the unrounded archived values. Both the absolute tolerance and the relative tolerance are <span class="keep">10<sup>−9</sup></span>.</p>
+        </section>
+        <section id="pareto">
+          <h2>Dominance</h2>
+          <p>Within the seven candidates of one instance, vector <code>x</code> dominates <code>y</code> when <code>x</code> is no larger on every compared objective and strictly smaller on at least one. Identical vectors do not dominate each other. A two-objective projection uses only the two displayed metrics. The full comparison uses all three. When several witnesses exist, the primary witness is the smallest <code>run_id</code> in code-point order. Hiding a configuration changes which runs are drawn. It does not recompute these labels.</p>
+          <p>Each reference set contains the seven configurations from one matching workload. The frequency counts below are full-space non-dominated membership across the 36 held-out workloads. One workload can contribute to more than one configuration.</p>
+          <div class="research-table-wrap">
+            <table class="research-table">
+              <thead><tr><th>Configuration</th><th>Workloads where it is non-dominated</th></tr></thead>
+              <tbody>
+                <tr><td>Energy-first</td><td class="number-cell">36</td></tr>
+                <tr><td>Balanced-energy</td><td class="number-cell">36</td></tr>
+                <tr><td>Balanced-equal</td><td class="number-cell">34</td></tr>
+                <tr><td>Balanced-makespan</td><td class="number-cell">33</td></tr>
+                <tr><td>Latency-first</td><td class="number-cell">27</td></tr>
+                <tr><td>DQN</td><td class="number-cell">1</td></tr>
+                <tr><td>Random</td><td class="number-cell">0</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The single DQN count is <code>provisional-held_out-low-3000</code>. On that workload, two statements hold together. On the makespan–energy projection, Latency-first is dominated and DQN is a witness: makespan is equal and DQN’s energy is lower. In the full three-objective space, DQN does not dominate Latency-first, because DQN’s mean latency is higher. DQN itself remains non-dominated on this instance.</p>
+        </section>
+        <section id="paired-differences">
+          <h2>Paired differences</h2>
+          <p>Each point is one matched workload. We subtract the heuristic run’s metric from the DQN run’s metric on that same workload. Negative indicates that DQN has the lower value for the selected objective; positive indicates the reverse.</p>
+          <p>For each load, Compare shows the individual differences, their median, and the first-to-third quartile interval (Q1–Q3). This interval describes the middle half of the observed differences rather than sampling uncertainty. Each point leads to its two archived runs through the paired records table.</p>
+        </section>
+        <section id="reproducibility">
+          <h2>Limits and reproducibility</h2>
+          <p>The observed trade-offs apply to these simulated workloads, objective definitions, and fixed configurations. The results describe held-out observations from this study.</p>
+          <p>To view the archived results, serve the repository root with Python’s standard library and open <a href="../">the Overview</a>. The viewer reads data already in the repository.</p>
+          <pre><code>python -m http.server 8765 --bind 127.0.0.1</code></pre>
+          <p>The archived rebuild used Python 3.12.14. With an installed Python interpreter, validate the existing archive from the repository root:</p>
+          <pre><code>python -B -m unittest tests.test_p12</code></pre>
+          <details>
+            <summary>Rebuild the archived results in a separate checkout</summary>
+            <p>These commands regenerate archived outputs. Use the pinned freeze and checkpoint in a separate checkout to keep the original records intact.</p>
+            <pre><code>python scripts/run_p10_held_out.py
+python scripts/run_p11_analysis.py
+python scripts/run_p12_acceptance.py</code></pre>
+          </details>
+          <p>The links below open the archived source files. A browser may show the raw JSON or Markdown instead of a formatted page. The files are the records behind the sections above.</p>
+          <ul>
+            <li><a href="../../configs/freeze/design_freeze_v1.json">Frozen design and metric definitions</a></li>
+            <li><a href="../../artifacts/workloads/provisional/p10_held_out/index.json">Held-out workloads and run index</a></li>
+            <li><a href="../../artifacts/workloads/provisional/p11_analysis/summary.json">Paired differences and non-dominated counts</a></li>
+            <li><a href="../../artifacts/workloads/provisional/p12_acceptance/rebuild.json">Archived rebuild verification</a></li>
+            <li><a href="../../docs/reproduction.md">Repository reproduction notes</a></li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="research-shell research-footer">CPS 5745 · Interactive Information Visualization</footer>
+  <script>
+    const sections = [...document.querySelectorAll(".methods-content section")];
+    const rail = document.querySelector(".methods-rail");
+    const label = document.getElementById("methods-section-label");
+    const text = label.querySelector(".methods-rail-text");
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const narrow = window.matchMedia("(max-width: 760px)");
+    let active = sections[0];
+    let queued = null;
+    let leaving = false;
+
+    function headerHeight() {
+      return document.querySelector(".research-header")?.getBoundingClientRect().height ?? 0;
+    }
+
+    function sectionAtReadingLine() {
+      if (window.scrollY <= 4) return sections[0];
+      const line = headerHeight() + 28;
+      let chosen = sections[0];
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top <= line) chosen = section;
+      }
+      return chosen;
+    }
+
+    function track() {
+      if (narrow.matches) { label.style.transform = ""; return; }
+      const railTop = rail.getBoundingClientRect().top;
+      const headingTop = active.querySelector("h2").getBoundingClientRect().top - railTop;
+      const limit = Math.max(0, rail.offsetHeight - label.offsetHeight);
+      const minY = Math.max(0, headerHeight() + 16 - railTop);
+      const maxY = Math.max(minY, Math.min(limit, window.innerHeight - label.offsetHeight - 28 - railTop));
+      const y = Math.min(Math.max(headingTop, minY), maxY);
+      label.style.transform = `translateY(${y}px)`;
+    }
+
+    function play(next) {
+      if (!next || next.section === active) return;
+      if (leaving) { queued = next; return; }
+      const downward = sections.indexOf(next.section) > sections.indexOf(active);
+      if (reduced.matches) {
+        active = next.section;
+        text.textContent = next.name;
+        track();
+        return;
+      }
+      leaving = true;
+      text.className = "methods-rail-text " + (downward ? "to-above" : "to-below");
+      text.addEventListener("animationend", function finish(event) {
+        if (event.animationName !== "rail-out-up" && event.animationName !== "rail-out-down") return;
+        text.removeEventListener("animationend", finish);
+        active = next.section;
+        text.textContent = next.name;
+        track();
+        text.className = "methods-rail-text " + (downward ? "from-below" : "from-above");
+        leaving = false;
+        const waiting = queued;
+        queued = null;
+        play(waiting);
+      });
+    }
+
+    function place(animate) {
+      const section = sectionAtReadingLine();
+      const name = section.querySelector("h2").textContent;
+      if (!animate) {
+        active = section;
+        queued = null;
+        leaving = false;
+        text.className = "methods-rail-text";
+        text.textContent = name;
+        track();
+        return;
+      }
+      play({ section, name });
+      track();
+    }
+
+    let frame = 0;
+    document.addEventListener("scroll", () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; place(true); });
+    }, { passive: true });
+    window.addEventListener("resize", () => place(false));
+    window.addEventListener("hashchange", () => requestAnimationFrame(() => place(false)));
+    window.addEventListener("load", () => place(false));
+    place(false);
+  </script>
+</body>
+</html>

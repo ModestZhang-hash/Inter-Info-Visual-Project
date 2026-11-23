@@ -1,33 +1,35 @@
 # Inter-Info-Visual-Project
-Course project for CPS5745 Interactive Information Visualization, including source code, experiments, and documentation.
 
-## Topic 3A + 3B linked prototype
+CPS 5745 Interactive Information Visualization research prototype for learning how edge–cloud scheduling trade-offs change with load.
 
-The unified English page is in [`app/3a/`](app/3a/). It combines M–E, M–L, and E–L plots with a scatterplot matrix, parallel coordinates, and a fixed 3D reference. All views share one validated model, an exploration/filter set, and a separate explicit comparison set limited to 10 runs. Matrix uses individual scatterplots; parallel coordinates default to individual comparison lines with optional faint background lines; 3D shows comparison runs only. A searchable list displays 20 rows per page and opens one evidence record at a time, including full metric values, projected/full-space dominance, witnesses, and task events. The old `/app/3b/` URL redirects to the matrix section of the same page. See [`docs/integration.md`](docs/integration.md) for integration behavior and checks, and [`docs/3a.md`](docs/3a.md) for the data contract and scope.
-
-For component reuse, shared-state integration, and the remaining A/B/C responsibilities, see the [3A collaborator handoff](docs/3A_合作者交接说明.md). The delivery branch is `A-WORK`.
-
-From the repository root, start a local server with Python (the standard library is enough):
+From the repository root, start a local server with an installed Python interpreter:
 
 ```sh
-python -m http.server 8765
+python -m http.server 8765 --bind 127.0.0.1
 ```
 
-Open `http://localhost:8765/app/3a/`. The initial seven-point dataset is explicitly a **manual fixture**, not pilot or held-out scheduler results. To package archived contract records for a real instance, run:
+Open [Overview](http://127.0.0.1:8765/app/). Python's standard library is sufficient to serve the site. The frontend uses archived JSON and native browser modules.
+
+| Entry | Purpose |
+| --- | --- |
+| [Overview](app/index.html) | Research question, default result, and links into the analysis. |
+| [Compare](app/compare/index.html) | Per-workload DQN − heuristic differences, median and Q1–Q3 by load, and full-space non-dominated frequencies. |
+| [Explore](app/3a/index.html) | Existing linked Matrix, parallel coordinates, 3D, run evidence, and CSV export. Use a Compare row's **Open paired runs** link to preselect its two archived runs. |
+| [Methods](app/methods/index.html) | Experiment definitions, limitations, and archived verification. |
+
+A plain Explore URL still opens the manual fixture. The Overview workbench button opens a real held-out instance, and older `?bundle=...` and `?instance=...` links remain valid. The former `/app/3b/` route still opens the matrix section in Explore. Workbench imports validate event-log metrics and withhold formal Pareto labels for incomplete candidate sets.
+
+To build a bundle from existing records:
 
 ```sh
 python scripts/build_3a_bundle.py --manifest path/to/experiment_manifest.json --instance-id INSTANCE_ID --output path/to/bundle.json
 ```
 
-Import the resulting JSON with the button in the app. The viewer rejects records whose event-log metrics disagree with the run record. It withholds official Pareto labels until all seven declared configurations have complete runs on the same non-fixture instance.
+Run the frontend tests in PowerShell:
 
-Run all checks with `node --test --test-concurrency=1 tests/3a.test.mjs tests/3a_startup.test.mjs tests/3b.test.mjs` and `python -m unittest discover -s tests -p 'test_*.py'`.
+```powershell
+$frontendTests = @(Get-ChildItem tests -Filter '*.test.mjs' | Select-Object -ExpandProperty FullName)
+node --test --test-concurrency=1 @frontendTests
+```
 
-### Merged B-WORK provisional pipeline
-
-The local unified UI includes B-WORK through `2b2bfc7`: workload generation,
-Random/Latency-first provisional simulation, and independent metric checks.
-Open `/app/3a/?bundle=p3-training-low` for the two-run training slice. `/app/`
-redirects to the current unified page while preserving this query. These runs
-are not an official seven-candidate front; formal Pareto labels remain withheld.
-See `docs/integration.md` for merge decisions and validation commands.
+See [the data contract](docs/3a.md), [workbench integration](docs/integration.md), and [the experiment reproduction notes](docs/reproduction.md) for details.
