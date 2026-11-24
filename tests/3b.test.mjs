@@ -249,16 +249,21 @@ describe("3B scatterplot matrix", { concurrency: 1 }, () => {
     assert.equal(lines().length, 0);
     state.compareRuns(model.runs.slice(0, 10).map(run => run.run_id));
     assert.equal(lines().length, 10);
+    const selectedBeforeClick = structuredClone(state.get());
+    const selectedLine = lines()[0];
+    selectedLine.listeners.click?.({});
+    selectedLine.listeners.keydown?.({ key: "Enter", preventDefault() {} });
+    assert.deepEqual(state.get(), selectedBeforeClick);
+    assert.equal(lines().length, 10);
     onlySelectedInput.checked = false;
     onlySelectedInput.listeners.change();
     assert.equal(lines().length, 500);
     assert.equal(lines().filter(line => line.dataset.selected === "true").length, 10);
     assert.ok(!container.children[0].children.some(node => /density/.test(node.getAttribute("class") ?? "")));
     const ids = state.get().comparison_run_ids;
-    const clicked = lines()[0].dataset.runId;
-    lines()[0].listeners.click({});
-    assert.deepEqual(state.get().comparison_run_ids, [...ids, clicked]);
-    assert.ok(state.get().inspected_run_id);
+    lines()[0].listeners.click?.({});
+    assert.deepEqual(state.get().comparison_run_ids, ids);
+    assert.equal(lines().length, 500);
     assert.deepEqual(model.labels, before);
     unmount();
     assert.equal(onlySelectedInput.listeners.change, undefined);
@@ -533,7 +538,84 @@ describe("3B scatterplot matrix", { concurrency: 1 }, () => {
     assert.equal(clicked.dataset.coincident, "overlap-a|overlap-b");
     assert.match(clicked.children.find((child) => child.tagName === "title").textContent, /M=1 s, E=2 J, L=3 s/);
     clicked.listeners.click({ shiftKey: false });
-    assert.deepEqual(overlapState.get().selected_run_ids, ["overlap-b"]);
+    assert.deepEqual(overlapState.get().selected_run_ids, ["overlap-a", "overlap-b"]);
+    const bound = createViewState(initialState(same).get(), { runs: same.runs });
+    const boundView = dom.document.createElement("div");
+    mountView3d(boundView, same, bound);
+    boundView.children[0].querySelectorAll("[data-run-id]").find(point => point.dataset.runId === "overlap-a").listeners.click({});
+    const panel = boundView.children[2];
+    assert.equal(panel.hidden, false);
+    assert.deepEqual(panel.children.filter(node => node.dataset.runId).map(node => node.dataset.runId), ["overlap-a", "overlap-b"]);
+    assert.deepEqual(bound.get().comparison_run_ids, []);
+    panel.children.find(node => node.dataset.runId === "overlap-a").children[1].listeners.click();
+    assert.equal(bound.get().inspected_run_id, "overlap-a");
+    assert.equal(boundView.children[0].querySelectorAll("[data-run-id]").find(point => point.dataset.runId === "overlap-a").dataset.inspected, "true");
+    panel.children.find(node => node.dataset.runId === "overlap-b").children[2].listeners.click();
+    assert.deepEqual(bound.get().comparison_run_ids, ["overlap-b"]);
+    assert.equal(bound.get().inspected_run_id, "overlap-b");
+    assert.equal(panel.children.find(node => node.dataset.runId === "overlap-b").children[2].textContent, "Remove");
+    panel.children.find(node => node.dataset.runId === "overlap-a").children[2].listeners.click();
+    assert.deepEqual(bound.get().comparison_run_ids, ["overlap-b", "overlap-a"]);
+    panel.children[2].listeners.click();
+    assert.equal(panel.hidden, true);
+  }));
+
+  test("3D keeps points visible on selection and filters only with Only comparisons", () => withDocument(dom => {
+    for (const bundle of [fixture, stressFixture]) {
+      const model = readBundle(structuredClone(bundle));
+      const state = createViewState(initialState(model).get(), { runs: model.runs });
+      const container = dom.document.createElement("div");
+      const controls = { onlySelectedInput: dom.document.createElement("input"), summary: dom.document.createElement("span") };
+      controls.onlySelectedInput.checked = true;
+      const unmount = mountView3d(container, model, state, controls);
+      const points = () => container.children[0].children.filter(node => node.dataset.runId || node.dataset.jetId);
+      const pointId = node => node.dataset.runId || node.dataset.jetId;
+      const selectedPoints = () => points().filter(node => node.dataset.selected === "true");
+      const setOnlyComparisons = checked => {
+        controls.onlySelectedInput.checked = checked;
+        controls.onlySelectedInput.listeners.change();
+      };
+      const ids = model.runs.filter(run => run.status === "complete").map(run => run.run_id);
+      assert.equal(controls.onlySelectedInput.checked, false, "each dataset starts with the overview");
+      assert.equal(points().length, ids.length);
+      assert.ok(points().every(node => node.children.some(child => child.getAttribute("class") === "view3d-dot")));
+      assert.ok(container.children[0].children.some(node => node.getAttribute("class") === "view3d-scale"));
+      const initialColors = new Map(points().map(node => [node.dataset.runId || node.dataset.jetId, node.children.find(child => child.getAttribute("class") === "view3d-dot").getAttribute("fill")]));
+      const selected = ids.slice(0, Math.min(15, ids.length));
+      state.compareRuns(selected);
+      assert.deepEqual(points().map(pointId).sort(), [...ids].sort());
+      assert.deepEqual(selectedPoints().map(pointId).sort(), [...selected].sort());
+      assert.ok(points().every(node => node.children.find(child => child.getAttribute("class") === "view3d-dot").getAttribute("fill") === initialColors.get(node.dataset.runId || node.dataset.jetId)));
+      assert.ok(selectedPoints().every(node => node.children.find(child => child.getAttribute("class") === "view3d-dot").getAttribute("stroke") === "#111111"));
+      assert.ok(container.children[0].children.some(node => node.getAttribute("class") === "view3d-scale"));
+      container.children[1].children.find(node => node.dataset.cameraAction === "right").listeners.click();
+      const beforeScope = structuredClone(state.get());
+      const yaw = container.children[0].dataset.yaw;
+      setOnlyComparisons(true);
+      assert.deepEqual(points().map(pointId).sort(), [...selected].sort());
+      assert.deepEqual(state.get(), beforeScope, "display mode does not rewrite shared state or reference IDs");
+      assert.equal(container.children[0].dataset.yaw, yaw, "display mode preserves the camera");
+      state.compareRuns([ids[0]]);
+      assert.deepEqual(points().map(node => node.dataset.runId), [ids[0]]);
+      state.compareRuns([]);
+      assert.equal(points().length, 0);
+      assert.ok(container.children[0].children.some(node => /Turn off Only comparisons/.test(node.textContent)));
+      setOnlyComparisons(false);
+      assert.equal(points().length, ids.length);
+      if (bundle === fixture) {
+        const isolated = points().find(node => !node.dataset.coincident.includes("|"));
+        assert.ok(isolated, "fixture has a point that can be toggled directly");
+        const id = pointId(isolated);
+        isolated.listeners.click({});
+        assert.deepEqual(state.get().comparison_run_ids, [id]);
+        assert.equal(points().length, ids.length, "adding a point keeps the overview visible");
+        points().find(node => pointId(node) === id).listeners.click({});
+        assert.deepEqual(state.get().comparison_run_ids, []);
+        assert.equal(points().length, ids.length, "removing a point keeps that point visible");
+      }
+      unmount();
+      assert.equal(controls.onlySelectedInput.listeners.change, undefined);
+    }
   }));
 
   test("3D rotation and zoom preserve metrics, reference labels and shared state", () => withDocument(dom => {
@@ -628,13 +710,16 @@ describe("3B scatterplot matrix", { concurrency: 1 }, () => {
       };
       assert.equal(elements.get("matching-count").textContent, "7");
       assert.equal(elements.get("view3d").children[0].querySelectorAll("[data-run-id]").length, 7);
+      assert.equal(elements.get("view3d-only-selected").checked, false);
       const matrixSvg = () => svgOf(cell(elements.get("matrix"), "makespan_s", "energy_j"));
       const clickMatrix = (id) => matrixSvg().querySelectorAll("[data-jet-id]").find((node) => node.dataset.runId === id).listeners.click({});
       clickMatrix("3a-demo-run-f");
       assertCompare(["3a-demo-run-f"]);
       assert.match(elements.get("details-content").innerHTML, /M–E: <\/strong>Dominated/);
       assert.match(elements.get("details-content").innerHTML, /3a-demo-run-g/);
-      elements.get("parallel").children[0].querySelectorAll("[data-run-id]")[0].listeners.click({});
+      elements.get("parallel").children[0].querySelectorAll("[data-run-id]")[0].listeners.click?.({});
+      assertCompare(["3a-demo-run-f"]);
+      clickMatrix("3a-demo-run-f");
       assertCompare([]);
       clickMatrix("3a-demo-run-f");
       elements.get("view3d").children[0].querySelectorAll("[data-run-id]").find((node) => node.dataset.runId === "3a-demo-run-f").listeners.keydown({ key: "Enter", preventDefault() {} });
@@ -645,7 +730,9 @@ describe("3B scatterplot matrix", { concurrency: 1 }, () => {
       assertCompare([]);
       elements.get("parallel-only-selected").checked = false;
       elements.get("parallel-only-selected").listeners.change();
-      elements.get("parallel").children[0].querySelectorAll("[data-run-id]").find(node => node.dataset.runId === "3a-demo-run-f").listeners.click({});
+      elements.get("parallel").children[0].querySelectorAll("[data-run-id]").find(node => node.dataset.runId === "3a-demo-run-f").listeners.click?.({});
+      assertCompare([]);
+      clickMatrix("3a-demo-run-f");
       assertCompare(["3a-demo-run-f"]);
       assert.equal(elements.get("matching-count").textContent, "7");
       const originalEvidence = elements.get("details-content").innerHTML;
@@ -669,6 +756,7 @@ describe("3B scatterplot matrix", { concurrency: 1 }, () => {
       assert.equal(rows().length, 20);
       assert.match(elements.get("runs-page").textContent, /Page 1 \/ 25/);
       assert.equal(elements.get("parallel-only-selected").checked, true);
+      assert.equal(elements.get("view3d-only-selected").checked, false);
       assert.ok(!elements.has("parallel-mode"));
       assert.ok(!elements.has("parallel-density-legend"));
       assert.match(elements.get("notice").textContent, /SYNTHETIC TEST DATA/);

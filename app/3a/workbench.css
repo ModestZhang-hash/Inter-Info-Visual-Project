@@ -131,6 +131,7 @@ legend { padding: 0 8px 0 0; font-size: .8125rem; color: var(--ink); font-weight
 .view-nav button[aria-pressed="true"] { background: #ececea; color: #1a1a1a; border-color: #d0d0cc; }
 .view-nav a { padding: 8px; margin-left: auto; background: transparent; border: 0; font-size: .75rem; }
 .legend { gap: 12px 20px; margin: 0 0 20px; font-size: .75rem; color: var(--muted); }
+.analysis-surface:has(#view3d-section:not([hidden])) > .legend { display: none; }
 .legend > span { gap: 6px; }
 .mark { width: 12px; height: 12px; flex-shrink: 0; }
 .mark.projected { border: 2px solid #111111; }
@@ -181,6 +182,8 @@ legend { padding: 0 8px 0 0; font-size: .8125rem; color: var(--ink); font-weight
 .parallel .pc-axis-name, .parallel .pc-tick { fill: #1a1a1a; pointer-events: none; }
 .parallel .pc-axis-name { font-size: 12px; font-weight: 600; }
 .parallel .pc-tick { font-size: 11px; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+.parallel .pc-line { cursor: default; }
+.parallel .pc-line:focus:not(:focus-visible) { outline: none; }
 .parallel svg:has(.pc-line:hover) .pc-line path,
 .parallel svg:has(.pc-line:focus-visible) .pc-line path { stroke-opacity: 0.12; }
 .parallel svg:has(.pc-line:hover) .pc-line:hover path,
@@ -200,6 +203,16 @@ legend { padding: 0 8px 0 0; font-size: .8125rem; color: var(--ink); font-weight
 .view3d .view3d-hover { fill: none; stroke: #1a1a1a; stroke-width: 1.25; }
 .view3d .view3d-point:focus { outline: none; }
 .view3d .view3d-point:focus .view3d-mark, .view3d .view3d-point:hover .view3d-mark { stroke: #111111; stroke-width: 2; }
+.view3d .view3d-selected { stroke-width: 1.25; pointer-events: none; }
+.view3d .view3d-full { stroke-width: 1.5; stroke-dasharray: 3 2; pointer-events: none; }
+.view3d .view3d-shape { font-size: 10px; }
+.view3d .view3d-point:focus .view3d-dot, .view3d .view3d-point:hover .view3d-dot { stroke: #111; stroke-width: 1.5; }
+.view3d .view3d-inspected { fill: none; stroke: #005ea8; stroke-width: 2; pointer-events: none; }
+.view3d-overlaps { margin: 4px 12px 12px; padding: 16px; border: 1px solid var(--line); border-radius: 6px; }
+.view3d-overlaps h3 { margin: 0 0 4px; font-size: .9375rem; }
+.view3d-overlaps p { margin: 0 0 12px; color: var(--muted); font-size: .8125rem; }
+.view3d-overlap-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.view3d-overlap-row span { flex: 1 1 220px; overflow-wrap: anywhere; font-size: .8125rem; }
 .view3d-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px; border-top: 1px solid var(--line); }
 .view3d-toolbar button { font-size: .75rem; }
 .view3d-camera-status { color: var(--muted); font-size: .75rem; margin-left: auto; font-variant-numeric: tabular-nums; }

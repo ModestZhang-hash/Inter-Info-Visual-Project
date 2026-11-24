@@ -5,8 +5,8 @@ import { mountRunList } from "../shared/run_list.mjs?v=comparison-summary-1";
 import { POLICY_COLORS, POLICY_SHAPES, stableConfigIndex } from "../shared/encoding.mjs?v=ink-1";
 import { configLabel, runLabel } from "../shared/labels.mjs";
 import { mountMatrix, renderFocusedPair } from "../3b/matrix.mjs?v=ink-24";
-import { mountParallel } from "../3b/parallel.mjs?v=ink-21";
-import { mountView3d } from "../3b/view3d.mjs?v=ink-23";
+import { mountParallel } from "../3b/parallel.mjs?v=read-only-lines-1";
+import { mountView3d } from "../3b/view3d.mjs?v=persistent-points-1";
 
 const META = {
   makespan_s: { short: "M", label: "Makespan M (s) ↓" },
@@ -58,7 +58,10 @@ function loadBundle(bundle) {
       onlySelectedInput: $("parallel-only-selected"),
       summary: $("parallel-count"),
     }),
-    mountView3d($("view3d"), model, state),
+    mountView3d($("view3d"), model, state, {
+      onlySelectedInput: $("view3d-only-selected"),
+      summary: $("view3d-count"),
+    }),
     mountRunList($("run-list"), model, state, {
       searchInput: $("run-search"), scopeInput: $("run-scope"), prevButton: $("runs-prev"), nextButton: $("runs-next"),
       pageSummary: $("runs-page"), comparisonSummary: $("run-comparison-summary"),
@@ -153,7 +156,7 @@ function statusText(entry) { return entry ? entry.nonDominated ? "Non-dominated"
 function renderDetails(snapshot) {
   const box = $("details-content");
   const run = model.runs.find(run => run.run_id === snapshot.inspected_run_id);
-  if (!run) { box.innerHTML = `<p class="muted">Click a point or line to toggle its comparison membership and open its evidence. View evidence in the results list opens a record without changing comparisons.</p>`; return; }
+  if (!run) { box.innerHTML = `<p class="muted">Click a point to toggle its comparison membership and open its evidence. View evidence in the results list opens a record without changing comparisons.</p>`; return; }
   box.innerHTML = detailCard(run);
 
 }

@@ -189,7 +189,7 @@ export function mountParallel(container, model, sharedState, controls = {}) {
       group.dataset.runId = run.run_id;
       group.dataset.selected = selected ? "true" : "false";
       group.setAttribute("tabindex", "0");
-      group.setAttribute("role", "button");
+      group.setAttribute("role", workflow ? "img" : "button");
       group.style.setProperty?.("--policy-color", color);
       const title = element("title");
       title.textContent = `${runLabel(model, run)} | ${run.run_id}\n`
@@ -207,14 +207,13 @@ export function mountParallel(container, model, sharedState, controls = {}) {
       glyph.textContent = POLICY_SHAPES[slot % POLICY_SHAPES.length];
       group.append(title, path, glyph);
       const choose = (shift) => {
-        if (workflow) { sharedState.toggleComparison(run.run_id); return; }
         brushes.clear();
         brushOrigin = null;
         const ids = shift ? [...sharedState.get().selected_run_ids, run.run_id] : [run.run_id];
         sharedState.selectRuns(ids);
       };
-      group.addEventListener("click", (event) => choose(event.shiftKey));
-      group.addEventListener("keydown", (event) => {
+      if (!workflow) group.addEventListener("click", (event) => choose(event.shiftKey));
+      if (!workflow) group.addEventListener("keydown", (event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           choose(event.shiftKey);

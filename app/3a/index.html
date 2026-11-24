@@ -7,7 +7,7 @@
   <title>Topic 3 · Linked Trade-off Analysis</title>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="../3b/style.css?v=ink-1">
-  <link rel="stylesheet" href="./workbench.css?v=ink-15">
+  <link rel="stylesheet" href="./workbench.css?v=read-only-lines-2">
   <link rel="stylesheet" href="../research.css?v=label">
 </head>
 <body>
@@ -67,7 +67,7 @@
           <div id="axis-controls" class="axis-controls"></div>
           <button id="reset-axes" type="button" title="Restore default axis ranges; keep comparisons and visible configurations">Reset axes</button>
         </details>
-        <p class="control-footnote">Click a point or line to select or deselect it. Its record and dominance evidence appear below.</p>
+        <p class="control-footnote">Click a point to select or deselect it, or manage comparisons in the run list. Run evidence appears below.</p>
         <a class="text-link" href="#details-section">View run evidence ↓</a>
       </aside>
       <section class="analysis-surface" aria-label="Linked analysis views">
@@ -93,15 +93,16 @@
         </section>
         <section id="parallel-section" class="view-block" hidden>
           <div class="plot-heading"><h2 id="parallel-title">Parallel coordinates</h2><span>All objectives minimized ↓</span></div>
-          <p class="cell-note">Each line is one complete run. Hover a line to emphasize it. Click to select or deselect and open its evidence.</p>
+          <p class="cell-note">Each line is one complete run. Hover or focus a line to emphasize it and see its metrics. Manage comparisons in the run list or other views.</p>
           <div class="parallel-controls"><label><input id="parallel-only-selected" type="checkbox"> Only comparisons</label><span id="parallel-count" role="status" aria-live="polite"></span></div>
-          <details class="view-help"><summary>Reading parallel coordinates</summary><p>Only comparisons is enabled by default. Enter a random sample size or add runs from the list. Turn it off to show faint background lines. Hover a line to draw it in its configuration color and fade the others. Hover or focus a line for its ID, configuration symbol and raw metrics. Deselected lines disappear in comparison-only mode. Comparison membership is independent of configuration visibility; Pareto evidence uses the original reference set.</p></details>
+          <details class="view-help"><summary>Reading parallel coordinates</summary><p>Only comparisons is enabled by default. Enter a random sample size or add runs from the list. Turn it off to show faint background lines. Hover a line to draw it in its configuration color and fade the others. Hover or focus a line for its ID, configuration symbol and raw metrics. Clicking a line does not change comparisons. Changes made in other views or the run list update which lines appear in comparison-only mode. Comparison membership is independent of configuration visibility; Pareto evidence uses the original reference set.</p></details>
           <section id="parallel" class="parallel" aria-label="Parallel coordinates"></section>
         </section>
         <section id="view3d-section" class="view-block" hidden>
-          <div class="plot-heading"><h2>3D comparison</h2><span>Selected complete runs</span></div>
-          <p class="cell-note">Drag to rotate. Scroll to zoom. Move the pointer to read M, E and L on the axes. Click a point to toggle comparison and inspect its evidence.</p>
-          <details class="view-help"><summary>Reading the 3D view</summary><p>The camera rotates an orthographic view of M, E and L. Tick marks follow each axis range, and the pointer lays a crosshair across the three axes. Hovering a point snaps that crosshair to the run. Every complete run is a small dot colored by task-related energy: blue is lower, red is higher. The scatterplot matrix remains the paired projection of the same runs. Rotation does not change metrics or Pareto labels.</p></details>
+          <div class="plot-heading"><h2>3D comparison</h2><span>All visible runs or comparisons</span></div>
+          <p class="cell-note">Click a point to toggle comparison while keeping the other points visible. A thin dark outline marks comparisons; a blue ring marks the inspected run. Point color shows energy (blue: low; red: high). Drag to rotate; scroll to zoom. Overlapping points open a run list.</p>
+          <div class="parallel-controls"><label><input id="view3d-only-selected" type="checkbox" aria-controls="view3d"> Only comparisons</label><span id="view3d-count" role="status" aria-live="polite"></span></div>
+          <details class="view-help"><summary>Reading the 3D view</summary><p>All points use the task-related energy scale: blue is lower and red is higher. This encodes energy, not density. The scale follows the displayed energy axis range. By default, all visible complete runs and any comparisons outside the configuration filter stay on the plot. Selecting or deselecting a visible run changes its outline without hiding the other runs. Enable Only comparisons to show just the comparison set; turn it off to restore the overview. Hover for the run ID, configuration and full metrics. The shared details show Pareto status and dominance evidence; 3D point color does not encode Pareto status. Rotation does not change metrics or labels.</p></details>
           <section id="view3d" class="view3d" aria-label="Interactive 3D comparison"></section>
         </section>
       </section>
@@ -125,6 +126,6 @@
     </section>
   </main>
   <footer><span>CPS 5745 · Edge–cloud scheduling</span><span>All objectives minimized · Energy excludes the continuous idle baseline</span></footer>
-  <script type="module" src="./app.mjs?v=research-site-2"></script>
+  <script type="module" src="./app.mjs?v=read-only-lines-1"></script>
 </body>
 </html>

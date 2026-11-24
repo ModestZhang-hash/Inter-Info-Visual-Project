@@ -12,12 +12,13 @@ initOverviewMotion(document.querySelectorAll("[data-overview-reveal]"));
 let archive = null;
 let hovered = null;
 let focused = null;
+let lastInteraction = "pointer";
 let scrolled = null;
 let rows = [];
 let defaultCaption = caption?.textContent ?? "";
 
 function activeItem() {
-  return hovered ?? focused ?? scrolled;
+  return (lastInteraction === "focus" ? focused ?? hovered : hovered ?? focused) ?? scrolled;
 }
 
 function showLoad(active = activeItem()) {
@@ -109,6 +110,7 @@ function renderChart(nextArchive, criteria) {
     item.row.addEventListener("pointerenter", (event) => {
       if (event.pointerType === "touch") return;
       hovered = item;
+      lastInteraction = "pointer";
       showLoad();
     });
     item.row.addEventListener("pointerleave", () => {
@@ -116,7 +118,7 @@ function renderChart(nextArchive, criteria) {
       hovered = null;
       showLoad();
     });
-    item.row.addEventListener("focus", () => { focused = item; showLoad(); });
+    item.row.addEventListener("focus", () => { focused = item; lastInteraction = "focus"; showLoad(); });
     item.row.addEventListener("blur", () => { focused = null; showLoad(); });
   }
   chart.replaceChildren(...rows.map(({ row }) => row), axisRow);

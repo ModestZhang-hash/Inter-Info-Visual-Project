@@ -185,10 +185,13 @@ export function coincidentIds(runs, ranges, runId, camera = DEFAULT_CAMERA) {
     .sort();
 }
 
-export function mountView3d(container, model, sharedState) {
+export function mountView3d(container, model, sharedState, controls = {}) {
   if (!container) throw new Error("3D container is required");
+  const { onlySelectedInput, summary } = controls;
+  let onlyComparisons = false;
+  if (onlySelectedInput) onlySelectedInput.checked = false;
   let camera = { ...DEFAULT_CAMERA }, snapshot = sharedState.get(), drag = null, suppressClick = false, disposed = false;
-  let pointerTarget = null, pointerNode = null, placed = [], scene = null;
+  let pointerTarget = null, pointerNode = null, placed = [], scene = null, overlapIds = [];
   const svg = element("svg");
   svg.setAttribute("viewBox", `0 0 ${VIEW3D.width} ${VIEW3D.height}`);
   svg.setAttribute("role", "group");
@@ -202,6 +205,7 @@ export function mountView3d(container, model, sharedState) {
   readout.className = "view3d-camera-status";
   const updateCamera = (patch) => {
     if (disposed) return;
+    overlapIds = [];
     camera = constrainCamera({ ...camera, ...patch });
     render(sharedState.get());
   };
@@ -222,7 +226,41 @@ export function mountView3d(container, model, sharedState) {
     toolbar.append(button);
   }
   toolbar.append(readout);
-  container.replaceChildren(svg, toolbar);
+  const overlapPanel = document.createElement("section");
+  overlapPanel.className = "view3d-overlaps";
+  overlapPanel.setAttribute("aria-label", "Overlapping projected runs");
+  overlapPanel.hidden = true;
+  container.replaceChildren(svg, toolbar, overlapPanel);
+  const renderOverlaps = () => {
+    overlapPanel.replaceChildren();
+    overlapPanel.hidden = !overlapIds.length;
+    if (!overlapIds.length) return;
+    const heading = document.createElement("h3");
+    heading.setAttribute("tabindex", "-1");
+    heading.textContent = `Overlapping runs (${overlapIds.length})`;
+    const note = document.createElement("p");
+    note.textContent = "These points overlap in the current projection. Inspect or change each comparison individually.";
+    const close = document.createElement("button");
+    close.type = "button"; close.textContent = "Close list";
+    close.addEventListener("click", () => { overlapIds = []; renderOverlaps(); svg.focus?.(); });
+    overlapPanel.append(heading, note, close);
+    for (const id of overlapIds) {
+      const run = model.runs.find(item => item.run_id === id && item.instance_id === snapshot.current_instance_id);
+      if (!run) continue;
+      const row = document.createElement("div"); row.className = "view3d-overlap-row"; row.dataset.runId = id;
+      const label = document.createElement("span"); label.textContent = `${runLabel(model, run)} · ${id}`;
+      const inspect = document.createElement("button"); inspect.type = "button"; inspect.textContent = "View evidence";
+      inspect.setAttribute("aria-label", `View evidence for ${id}`);
+      const restoreFocus = index => Array.from(overlapPanel.children).find(item => item.dataset?.runId === id)?.children[index]?.focus?.();
+      inspect.addEventListener("click", () => { sharedState.inspectRun?.(id); restoreFocus(1); });
+      const toggle = document.createElement("button"); toggle.type = "button";
+      const isSelected = (snapshot.comparison_run_ids ?? snapshot.selected_run_ids ?? []).includes(id);
+      toggle.textContent = isSelected ? "Remove" : "Add";
+      toggle.setAttribute("aria-label", `${isSelected ? "Remove" : "Add"} ${id} ${isSelected ? "from" : "to"} comparison`);
+      toggle.addEventListener("click", () => { sharedState.toggleComparison?.(id); restoreFocus(2); });
+      row.append(label, inspect, toggle); overlapPanel.append(row);
+    }
+  };
   const render = (nextSnapshot) => {
     if (disposed) return;
     snapshot = nextSnapshot;
@@ -294,12 +332,11 @@ export function mountView3d(container, model, sharedState) {
     for (const tick of interior("makespan_s")) drawLine(project(tick.t, face.e, 0), project(tick.t, face.e, 1), "view3d-grid");
     for (const tick of interior("energy_j")) drawLine(project(0, tick.t, face.l), project(1, tick.t, face.l), "view3d-grid");
     for (const tick of interior("makespan_s")) drawLine(project(tick.t, 0, face.l), project(tick.t, 1, face.l), "view3d-grid");
-    const visible = visibleRuns(model, snapshot);
-    const byId = new Map(visible.map((run) => [run.run_id, run]));
-    if (sharedState.filterRuns) {
-      for (const run of comparisonRuns(model, snapshot)) byId.set(run.run_id, run);
-    }
-    const runs = [...byId.values()];
+    const population = visibleRuns(model, snapshot);
+    const selectedIds = new Set(snapshot.comparison_run_ids ?? snapshot.selected_run_ids ?? []);
+    const compared = sharedState.filterRuns ? comparisonRuns(model, snapshot) : population.filter(run => selectedIds.has(run.run_id));
+    const runs = onlyComparisons ? compared : [...new Map([...population, ...compared].map(run => [run.run_id, run])).values()];
+    if (summary) summary.textContent = `Displayed: ${runs.length} ${runs.length === 1 ? "run" : "runs"} · Comparing: ${compared.length}`;
     const colorKey = "energy_j";
     const colorSpan = snapshot.axis_ranges[colorKey].max - snapshot.axis_ranges[colorKey].min;
     let corner = [0, 0, 0], bestEdge = -Infinity;
@@ -316,7 +353,7 @@ export function mountView3d(container, model, sharedState) {
       coord[index] = t;
       return project(...coord);
     };
-    const rightLimit = runs.length ? 640 : VIEW3D.width - 28;
+    const rightLimit = 640;
     const occupied = [];
     const axisSide = (index) => {
       const start = axisPoint(index, 0);
@@ -365,19 +402,22 @@ export function mountView3d(container, model, sharedState) {
       placeLabel(axisPoint(index, 0.5), side, 0, 46, AXIS_LABELS[key], "view3d-axis-label", 42);
     });
     scene = { project, axisPoint, center, rightLimit, ranges };
-    if (runs.length) appendJetScale(svg, snapshot.axis_ranges[colorKey]);
+    appendJetScale(svg, snapshot.axis_ranges[colorKey]);
     placed = runs.map((run) => ({ run, point: projectRun(run, snapshot.axis_ranges, camera) }))
-      .sort((a, b) => a.point.depth - b.point.depth || a.run.run_id.localeCompare(b.run.run_id));
+      .sort((a, b) => Number(a.run.run_id === snapshot.inspected_run_id) - Number(b.run.run_id === snapshot.inspected_run_id) || a.point.depth - b.point.depth || a.run.run_id.localeCompare(b.run.run_id));
     for (const item of placed) {
       const { run, point } = item;
-      const selectedIds = new Set(snapshot.comparison_run_ids ?? snapshot.selected_run_ids ?? []);
       const selected = selectedIds.has(run.run_id);
+      const inspected = snapshot.inspected_run_id === run.run_id;
       const full = model.labels.full.get(run.run_id)?.nonDominated;
       const cluster = coincidentIds(runs, snapshot.axis_ranges, run.run_id, camera);
-      item.compact = true;
-      const group = element("g", selected ? "view3d-point selected" : "view3d-point");
-      group.dataset.runId = run.run_id;
+      const compact = true;
+      item.compact = compact;
+      const group = element("g", `view3d-point${selected ? " selected" : ""}${inspected ? " inspected" : ""}`);
+      if (!compact || selected || runs.length <= 10) group.dataset.runId = run.run_id;
+      else group.dataset.jetId = run.run_id;
       group.dataset.selected = selected ? "true" : "false";
+      group.dataset.inspected = inspected ? "true" : "false";
       group.dataset.x = String(point.x);
       group.dataset.y = String(point.y);
       group.dataset.coincident = cluster.join("|");
@@ -394,16 +434,26 @@ export function mountView3d(container, model, sharedState) {
       const dot = element("circle", "view3d-dot");
       dot.setAttribute("cx", point.x);
       dot.setAttribute("cy", point.y);
-      dot.setAttribute("r", "4.2");
+      dot.setAttribute("r", inspected ? "5.5" : "4.2");
       dot.setAttribute("fill", jetColor(shade));
-      dot.setAttribute("fill-opacity", "0.86");
-      if (selected) dot.setAttribute("stroke", "#1a1a1a");
-      if (selected) dot.setAttribute("stroke-width", "1.4");
+      dot.setAttribute("fill-opacity", "1");
+      if (selected) { dot.setAttribute("stroke", "#111111"); dot.setAttribute("stroke-width", "1"); }
       group.append(title, dot);
+      if (inspected) {
+        const focus = element("circle", "view3d-inspected");
+        focus.setAttribute("cx", point.x); focus.setAttribute("cy", point.y); focus.setAttribute("r", "8.5");
+        group.append(focus);
+      }
       const choose = (shift) => {
         if (disposed) return;
+        if (sharedState.filterRuns && cluster.length > 1) {
+          overlapIds = cluster;
+          renderOverlaps();
+          overlapPanel.children[0]?.focus?.();
+          return;
+        }
         if (sharedState.filterRuns) { sharedState.toggleComparison(run.run_id); return; }
-        const ids = shift ? [...sharedState.get().selected_run_ids, run.run_id] : [run.run_id];
+        const ids = shift ? [...sharedState.get().selected_run_ids, ...cluster] : cluster;
         sharedState.selectRuns(ids);
       };
       group.addEventListener("click", (event) => { if (!suppressClick) choose(event.shiftKey); });
@@ -421,13 +471,16 @@ export function mountView3d(container, model, sharedState) {
       empty.setAttribute("y", String(height / 2));
       empty.setAttribute("text-anchor", "middle");
       empty.setAttribute("pointer-events", "none");
-      empty.textContent = sharedState.filterRuns ? "Add runs from the results list or select a random sample to compare in 3D" : "No complete runs are visible under the current filters";
+      empty.textContent = onlyComparisons
+        ? "No comparisons selected. Turn off Only comparisons to show all runs."
+        : "No complete runs are visible under the current filters";
       svg.append(empty);
     }
     if (pointerTarget?.run) {
       const fresh = placed.find((item) => item.run.run_id === pointerTarget.run.run_id);
       pointerTarget = fresh ? { run: fresh.run, point: fresh.point, compact: fresh.compact } : null;
     }
+    renderOverlaps();
     paintPointer();
   };
   function detachPointer() {
@@ -486,18 +539,21 @@ export function mountView3d(container, model, sharedState) {
     });
     if (run && pointerTarget.point) {
       const title = runLabel(model, run);
-      const lines = [
-        title.length > 36 ? `${title.slice(0, 35)}…` : title,
-        `M ${formatReadout(run.makespan_s)} s`,
-        `E ${formatReadout(run.energy_j)} J`,
-        `L ${formatReadout(run.mean_latency_s)} s`,
+      const fields = [
+        `Run: ${run.run_id}`,
+        `Configuration: ${title}`,
+        `M ${formatRaw(run.makespan_s)} s`,
+        `E ${formatRaw(run.energy_j)} J`,
+        `L ${formatRaw(run.mean_latency_s)} s`,
       ];
-      const width = Math.min(250, Math.max(112, ...lines.map((line) => line.length * 6.5 + 18)));
+      const lines = fields.flatMap(line => line.match(/.{1,90}/gu) ?? [""]);
+      const width = Math.min(VIEW3D.width - 24, Math.max(112, ...lines.map((line) => line.length * 6.5 + 18)));
       const point = pointerTarget.point;
       let x = point.x + 16;
-      let y = point.y - 62;
+      let y = point.y - (18 * lines.length + 18);
       if (x + width > VIEW3D.width - 12) x = point.x - width - 16;
       if (y < 8) y = point.y + 16;
+      y = Math.max(8, Math.min(y, VIEW3D.height - (18 * lines.length + 10) - 8));
       const background = element("rect", "view3d-tip-bg");
       background.setAttribute("x", x);
       background.setAttribute("y", y);
@@ -594,6 +650,17 @@ export function mountView3d(container, model, sharedState) {
       "+": { zoom: camera.zoom + 0.1 }, "=": { zoom: camera.zoom + 0.1 }, "-": { zoom: camera.zoom - 0.1 }, Home: DEFAULT_CAMERA };
     if (updates[event.key]) { event.preventDefault(); updateCamera(updates[event.key]); }
   });
+  const changeDisplayMode = () => {
+    if (disposed) return;
+    onlyComparisons = onlySelectedInput.checked;
+    overlapIds = [];
+    render(sharedState.get());
+  };
+  onlySelectedInput?.addEventListener("change", changeDisplayMode);
   const unsubscribe = sharedState.subscribe(render);
-  return () => { disposed = true; drag = null; unsubscribe(); };
+  return () => {
+    disposed = true; drag = null;
+    onlySelectedInput?.removeEventListener("change", changeDisplayMode);
+    unsubscribe();
+  };
 }
