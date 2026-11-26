@@ -1,6 +1,6 @@
 import { chartDomain } from "./compare/difference-plot.mjs";
 import { initOverviewMotion } from "./overview-motion.mjs";
-import { initOverviewScroll, overviewScroll } from "./overview-scroll.mjs";
+import { initOverviewScroll, overviewScroll } from "./overview-scroll.mjs?v=vortex-7";
 import {
   BASELINES, compareGroups, DEFAULT_COMPARE, element, LOAD_LABELS, METRICS, readArchive, signed, SUMMARY_URL,
 } from "./research-data.mjs";

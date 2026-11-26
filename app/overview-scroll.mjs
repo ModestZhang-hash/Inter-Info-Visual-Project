@@ -1,5 +1,13 @@
 const LOADS = ["low", "medium", "high"];
 
+export function openingProgress(scrollY, start, travel) {
+  const span = Number(travel);
+  const distance = Number.isFinite(span) && span > 0 ? span : 1;
+  const value = (Number(scrollY) - Number(start)) / distance;
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(1, Math.max(0, value));
+}
+
 export function loadFromProgress(progress) {
   const numeric = Number(progress);
   const clamped = Math.min(0.999999, Math.max(0, Number.isFinite(numeric) ? numeric : 0));
@@ -56,14 +64,60 @@ export function initOverviewScroll(story) {
 
   function range() {
     const offset = headerOffset();
-    document.documentElement.style.setProperty("--header-offset", offset + "px");
+    const headerValue = offset + "px";
+    if (headerValue !== headerStep) {
+      document.documentElement.style.setProperty("--header-offset", headerValue);
+      headerStep = headerValue;
+    }
     const start = story.offsetTop - offset;
     const end = story.offsetTop + story.offsetHeight - window.innerHeight;
     return { offset, start, end, span: Math.max(1, end - start) };
   }
 
+  let introStep = -1;
+  let mixStep = -1;
+  let headerStep = "";
+
+  function writeStep(node, name, step, previous) {
+    if (!node || step === previous) return previous;
+    node.style.setProperty(name, String(step));
+    return step;
+  }
+
+  function applyOpening() {
+    const opening = document.getElementById("overview-opening");
+    if (!opening) return;
+    const page = document.querySelector(".research-page");
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const jumped = document.documentElement.classList.contains("overview-jumped");
+    if (reduce || jumped) {
+      introStep = writeStep(opening, "--intro-progress", 0, introStep);
+      mixStep = writeStep(page, "--hero-mix", 0, mixStep);
+      return;
+    }
+    const pin = opening.querySelector(".overview-opening-pin");
+    const offset = headerOffset();
+    const start = opening.offsetTop - offset;
+    const travel = Math.max(pin?.offsetHeight || opening.offsetHeight / 2, 1);
+    const progress = openingProgress(window.scrollY, start, travel);
+    const intro = document.querySelector(".overview-intro");
+    const bottom = intro?.getBoundingClientRect().bottom ?? window.innerHeight;
+    const hold = Math.min(1, Math.max(0, (bottom - offset) / (window.innerHeight * 0.55)));
+    const storyBottom = story.getBoundingClientRect().bottom;
+    const storyHold = Math.min(1, Math.max(0, (storyBottom - offset) / (window.innerHeight * 0.55)));
+    const mix = progress < 1 ? progress : Math.max(hold, storyHold);
+    introStep = writeStep(opening, "--intro-progress", Math.round(progress * 20) / 20, introStep);
+    const nextMix = Math.round(mix * 20) / 20;
+    if (page && nextMix !== mixStep) {
+      page.style.setProperty("--hero-mix", String(nextMix));
+      mixStep = nextMix;
+      window.dispatchEvent(new CustomEvent("overview-hero-mix", { detail: nextMix }));
+    }
+  }
+
   function apply() {
     frame = 0;
+    applyOpening();
     const { start, span } = range();
     const progress = (window.scrollY - start) / span;
     const clamped = Math.min(1, Math.max(0, progress));

@@ -72,7 +72,20 @@ test("Overview uses keyboard-accessible load controls and describes the chosen a
 });
 
 test("scroll progress walks Low, then Medium, then High", async () => {
-  const { loadFromProgress } = await import("../app/overview-scroll.mjs");
+  const { loadFromProgress, openingProgress } = await import("../app/overview-scroll.mjs");
+  assert.equal(openingProgress(0, 0, 800), 0);
+  assert.equal(openingProgress(400, 0, 800), 0.5);
+  assert.equal(openingProgress(900, 80, 800), 1);
+  assert.equal(openingProgress(-20, 0, 800), 0);
+  const { VORTEX_SOURCE, vortexDensity, vortexFieldSize } = await import("../app/overview-vortex.mjs");
+  assert.match(VORTEX_SOURCE, /edge-0/);
+  assert.doesNotMatch(VORTEX_SOURCE, /transfer/);
+  const field = vortexFieldSize(1440, 900);
+  assert.ok(field > Math.hypot(1440, 900));
+  const density = vortexDensity(1440, 900, 300);
+  assert.equal(density.outer, field / 2);
+  assert.ok(density.rings >= 40, `rings ${density.rings}`);
+  assert.ok(density.glyphs >= 4000, `glyphs ${density.glyphs}`);
   assert.equal(loadFromProgress(0), "low");
   assert.equal(loadFromProgress(0.2), "low");
   assert.equal(loadFromProgress(0.5), "medium");

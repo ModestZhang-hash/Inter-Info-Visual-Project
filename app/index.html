@@ -8,6 +8,9 @@
   <script>
     const query = new URLSearchParams(location.search);
     const localHash = !location.hash || ["#main-content", "#overview-story", "#paired-runs", "#frequency"].includes(location.hash);
+    if (["#overview-story", "#paired-runs", "#frequency"].includes(location.hash)) {
+      document.documentElement.classList.add("overview-jumped");
+    }
     if (query.has("bundle") || query.has("instance") || !localHash) {
       const target = new URL("./3a/", location.href);
       target.search = location.search;
@@ -15,8 +18,9 @@
       location.replace(target.href);
     }
   </script>
-  <link rel="stylesheet" href="./research.css?v=label">
-  <script type="module" src="./overview.mjs"></script>
+  <link rel="stylesheet" href="./research.css?v=vortex-9">
+  <script type="module" src="./overview-vortex.mjs?v=vortex-9" fetchpriority="high"></script>
+  <script type="module" src="./overview.mjs?v=vortex-9"></script>
   <script type="module" src="./compare/compare.mjs"></script>
 </head>
 <body class="research-page">
@@ -30,6 +34,15 @@
   </div></header>
 
   <main id="main-content">
+    <section class="overview-opening" id="overview-opening" aria-label="Scheduling Trade-offs">
+      <div class="overview-opening-pin">
+        <canvas class="overview-vortex" aria-hidden="true"></canvas>
+        <div class="overview-opening-title">
+          <p class="overview-project-name">Scheduling Trade-offs</p>
+          <p class="overview-project-caption">CPS 5745 · Edge–Cloud Scheduling</p>
+        </div>
+      </div>
+    </section>
     <section class="overview-intro" aria-labelledby="hero-title">
       <div class="research-shell overview-story-copy">
         <p class="research-meta">CPS 5745 · Edge–Cloud Scheduling</p>

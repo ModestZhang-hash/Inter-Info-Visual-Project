@@ -48,6 +48,24 @@ test("comparison defaults and chart positions remain meaningful at zero and on t
   assert(points[2].x > points[1].x);
 });
 
+test("Methodology quotes archive fields beside the sections that use them", () => {
+  const methods = read("../app/methods/index.html");
+  const css = read("../app/research.css");
+  assert.doesNotMatch(methods, /href="\.\.\/source\//);
+  assert.match(methods, /https:\/\/en\.wikipedia\.org\/wiki\/Discrete-event_simulation/);
+  assert.match(methods, /https:\/\/en\.wikipedia\.org\/wiki\/Q-learning/);
+  assert.match(methods, /https:\/\/en\.wikipedia\.org\/wiki\/Makespan/);
+  assert.match(methods, /https:\/\/en\.wikipedia\.org\/wiki\/Multi-objective_optimization/);
+  assert.match(methods, /https:\/\/www\.geeksforgeeks\.org\/deep-learning\/deep-q-learning\//);
+  assert.match(methods, /"runs_expected"/);
+  assert.match(methods, /21\.242007085004264/);
+  assert.match(methods, /-10\.20320827300003/);
+  assert.match(methods, /-0\.7795035933750043/);
+  assert.match(methods, /"runs_recomputed"/);
+  assert.match(css, /pre\.method-code[\s\S]*background:\s*#000/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce[\s\S]*\.reveal-code \.method-code/);
+});
+
 test("Overview opens directly and forwards legacy workbench URLs", () => {
   const page = read("../app/index.html");
   const script = page.match(/<script>([\s\S]*?)<\/script>/)?.[1];
