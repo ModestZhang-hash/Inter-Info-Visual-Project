@@ -30,7 +30,7 @@ export function drawPairScatter(svg, options) {
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", `${axisLabels[xKey]} vs. ${axisLabels[yKey]} pairwise scatterplot`);
-  let html = `<rect class="plot-frame" x="${LEFT}" y="${TOP}" width="${W - LEFT - RIGHT}" height="${H - TOP - BOTTOM}" fill="#ffffff"/>`;
+  let html = `<rect class="plot-frame" x="${LEFT}" y="${TOP}" width="${W - LEFT - RIGHT}" height="${H - TOP - BOTTOM}" fill="#fffdfb"/>`;
   const xTicks = niceTicks(xRange.min, xRange.max);
   const yTicks = niceTicks(yRange.min, yRange.max);
   for (const value of xTicks) {

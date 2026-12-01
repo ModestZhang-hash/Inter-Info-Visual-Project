@@ -71,7 +71,7 @@ function histogramCell(key, runs, range) {
   svg.setAttribute("aria-label", `${AXIS_NAME[key]} marginal distribution, ${runs.length} complete runs`);
   const px = (value) => LEFT + (value - range.min) / span * plotW;
   const py = (count) => H - BOTTOM - count / yMax * plotH;
-  let html = `<rect class="plot-frame" x="${LEFT}" y="${TOP}" width="${plotW}" height="${plotH}" fill="#ffffff"/>`;
+  let html = `<rect class="plot-frame" x="${LEFT}" y="${TOP}" width="${plotW}" height="${plotH}" fill="#fffdfb"/>`;
   html += `<text class="hist-name" x="${LEFT}" y="16">${SHORT[key]} · n=${runs.length}</text>`;
   counts.forEach((count, index) => {
     if (!count) return;

@@ -1,0 +1,436 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+
+\graphicspath{{fig/}}
+\input{generated/numbers.tex}
+
+\begin{document}
+
+\title{Linked Views for Separating Projected and Full-Space Dominance in Edge--Cloud Scheduling}
+
+\author{\IEEEauthorblockN{1365436 Xiaoqian Zhang}
+\IEEEauthorblockA{\textit{Department of Computer Information System}\\
+\textit{Wenzhou-Kean University}}
+\and
+\IEEEauthorblockN{1361689 Luyao Wang}
+\IEEEauthorblockA{\textit{Department of Computer Information System}\\
+\textit{Wenzhou-Kean University}}}
+
+\maketitle
+
+\begin{abstract}
+\textit{Paper type: a system for inspecting seven matched scheduling runs. Evidence is what the views make inspectable, checked by recomputation and scripted interaction at the idiom and algorithm levels.}
+
+Edge--cloud scheduling trades the completion time of a whole task stream, the task-related energy of the placements, and the mean latency of individual tasks.
+Charts that report each objective separately do not show whether a run is dominated in the displayed pair of objectives or in all three, and they do not connect a plotted point to the task events that produced it.
+We designed linked views that separate dominance in a displayed pair from dominance in makespan, energy, and latency together, name a witness run, and keep one run identifier across a scatterplot matrix and parallel coordinates, and we used them to compare six heuristic configurations with one fixed DQN checkpoint on the same frozen task streams.
+On \Countdqnfixed\ of \InstanceCount\ held-out streams, this checkpoint is full-space non-dominated, and its median task-related energy relative to a latency-first heuristic is \EsignLow\ at low load and \EsignHigh\ at high load, with \StreamCount\ streams at each load.
+A comparison of these runs should show the pair label and the full-space label separately and keep each point attached to its run; these checks show that this system does so for this simulator and this checkpoint.
+\end{abstract}
+
+\begin{IEEEkeywords}
+edge computing, scheduling, linked views, Pareto dominance, parallel coordinates
+\end{IEEEkeywords}
+
+\section{Introduction}
+Placing a task on a fast remote node can shorten computation and still add transfer delay and transfer energy.
+A local placement avoids that transfer and can extend the time until the last task finishes.
+Makespan, task-related energy, and mean latency are therefore three minimized consequences of one schedule.
+A chart of any one of them hides which complete runs are trade-offs, which runs are dominated, and which task events produced a point.
+
+A design study, in the sense that requires domain experts and a deployed system, is a different claim from a controlled comparison of archived runs \cite{sedlmair2012}.
+The nested model separates the level at which a visualization claim can fail \cite{munzner2009}.
+Published cloud and trace views explain one running system or one execution \cite{muelder2016,sakin2022}.
+Pareto-front views help a designer choose among alternatives that an optimizer has already reduced \cite{cibulski2020}.
+The comparison defined here is narrower.
+Seven configurations are replayed on one frozen task stream.
+Dominance in the displayed pair is labeled separately from dominance in makespan, energy, and latency together.
+A dominated run names a witness run, and every view resolves to the same run identifier and the same task-event record.
+
+This paper presents a linked visual analysis system for those seven matched runs.
+The evidence is independent recomputation of the metrics and dominance labels, and a recorded check of the linked views.
+These checks address the idiom and algorithm levels.
+The system does not report how an external reader interprets the marks.
+
+The contributions are:
+\begin{itemize}
+\item three pairwise scatterplots for seven matched runs, with projected dominance marked separately from full-space dominance and with a named witness (Section~\ref{sec:method});
+\item a scatterplot matrix, parallel coordinates, and a compact three-dimensional view of the same run identifier, with a reference set that filtering does not recompute (Section~\ref{sec:method});
+\item a descriptive comparison of \RunCount\ complete runs, \StreamCount\ held-out streams at each of three loads and seven configurations on every stream (Sections~\ref{sec:setup} and~\ref{sec:results});
+\item an archived recomputation of the metrics and dominance labels from the event logs, together with the recorded linked-view check (Sections~\ref{sec:setup} and~\ref{sec:results}).
+\end{itemize}
+
+\section{Related Work}
+Sedlmair, Meyer, and Munzner define a design study as work on a real problem faced by domain experts, with a system, validation, and reflection that can refine later guidance \cite{sedlmair2012}.
+Munzner's nested model separates domain characterization, data and task abstraction, visual encoding, and algorithm, and it requires a claim to be checked at the level where it can fail \cite{munzner2009}.
+Lam and colleagues distinguish scenarios for empirical studies, including algorithm checks and studies of how people perform \cite{lam2012}.
+Vismon is a design study of trade-off analysis for fisheries decisions, built with managers over multiple years \cite{booshehrian2012}.
+The present project uses the nested model to name the level of its checks.
+It does not meet the design-study requirement of recruited domain experts and deployment.
+
+Performance views have a vocabulary for one execution.
+Muelder, Gygi, and Ma show inter-process communication in a large parallel run \cite{muelder2009}.
+Muelder and colleagues later draw behavioral lines from sampled cloud profiles so that similar machines form a visible pattern over time \cite{muelder2016}.
+The state-of-the-art report by Isaacs and colleagues maps performance visualization across hardware, network, tasks, and applications, and it records how little support there is for comparing an ensemble of runs rather than drawing a few of them side by side \cite{isaacs2014}.
+Traveler links several navigation modes for one asynchronous task-parallel trace \cite{sakin2022}.
+Li and colleagues analyze one parallel discrete-event simulation \cite{li2019}.
+Williams, Bigelow, and Isaacs follow one task-parallel program whose data and concerns change during the design study \cite{williams2020}.
+Sigovan, Muelder, and Ma animate one large communication trace \cite{sigovan2013}.
+A selected run in those systems is an event, a machine, or a trace.
+It is not one of seven completed schedules on a frozen task stream.
+
+Pareto visualization already exists for engineering choice.
+PAVED is a design study in which engineers select a preferred electric-motor design from a large computed front \cite{cibulski2020}.
+Its primary encoding is parallel coordinates, the representation introduced by Inselberg and Dimsdale \cite{inselberg1990} and surveyed by Heinrich and Weiskopf \cite{heinrich2013}.
+Johansson and Forsell review how parallel coordinates have been evaluated and where clutter and axis order remain limits \cite{johansson2016}.
+LineUp ranks many attributes in a table \cite{gratzl2013}.
+WeightLifter shows the effect of changing weights \cite{pajer2017}.
+TreePOD shows the trade-off between accuracy and complexity for decision trees \cite{muhlbacher2018}.
+Those systems take an already computed set of alternatives and help a person apply preference.
+They do not define a reference set as seven scheduler configurations on one frozen stream, and they do not separate a two-objective label from the three-objective label while naming the witness run.
+
+\section{Method and Design}
+\label{sec:method}
+\subsection{Comparison unit}
+One comparison set is the seven complete runs of one frozen task stream.
+The stream, the topology, the queue rules, and the metric definitions are the same for every configuration.
+A run has an immutable identifier that resolves to the instance, the configuration, and, for the learned policy, the checkpoint.
+Training streams, pilot streams, and held-out streams use disjoint seeds.
+Runs from different streams are never placed in one dominance set.
+The observed non-dominated set is the set of undominated runs among the seven tested configurations.
+It is not a globally optimal front.
+
+Each held-out stream contains 80 independent tasks.
+Three edge nodes and one cloud node provide service.
+One edge node is colocated with the gateway and has no modeled transfer.
+A task is assigned to exactly one destination, without preemption or later reassignment.
+Each node has one FIFO compute server, and each nonlocal node has one FIFO transfer channel.
+The scheduler may see tasks that have already arrived and the current queues.
+It may not see future arrivals.
+Low, medium, and high load are the three offered-load settings recorded in the held-out manifest.
+
+\subsection{Pairwise views}
+Three scatterplots show makespan against task-related energy, makespan against mean latency, and task-related energy against mean latency.
+All three axes are minimized.
+A point carries its run identifier.
+In the displayed pair, a run is non-dominated when no other run in the seven-run reference set is less than or equal on both axes and strictly less on one.
+The full-space status uses all three objectives and is drawn separately, so a run can be dominated in the pair the reader sees and non-dominated in three objectives.
+An exact tie on a displayed axis does not by itself create dominance.
+When several runs dominate the selected run, their identifiers are ordered by Unicode code point and the first is the primary witness.
+The others remain available.
+Hiding a configuration changes which points are drawn.
+It does not recompute the reference set.
+
+\subsection{Coordinated views}
+The same seven objective vectors are shown as a scatterplot matrix, as parallel coordinates, and as a compact three-dimensional scatterplot.
+The matrix repeats the pairwise planes.
+Parallel coordinates place makespan, energy, and latency on three axes.
+Because the units differ, each axis in that panel is positioned within the minimum and maximum of these seven runs.
+The end labels remain the archived values in seconds or joules.
+That positioning is a display scale.
+It is not a new definition of dominance.
+The three-dimensional view uses the archived values directly.
+With seven points it can show the joint position of a run, and points can occlude one another, so it is a reference view rather than the view used for a precise reading.
+Selecting a run highlights that same identifier in every encoding.
+Filters report the visible count.
+Exports use the stored, unrounded record.
+
+\subsection{Why these encodings}
+Seven points do not require a new visual channel.
+Scatterplots make a pairwise dominance test readable.
+Parallel coordinates keep the third objective in view when a pair is on the screen.
+The matrix and the three-dimensional view answer whether the same identifier survives a change of encoding.
+The design choice is the separation of the pair label from the full-space label, the witness, and the link to the task-event record.
+The project does not claim that one of these encodings is perceptually superior to the others.
+
+\section{Evaluation Setup}
+\label{sec:setup}
+\subsection{Policies and the learned checkpoint}
+Six heuristic configurations and one learned checkpoint implement the same choice interface.
+Random draws a feasible destination from a logged seed.
+Latency-first chooses the destination with the smallest projected end-to-end completion time given the current queues.
+Energy-first chooses the destination that adds the least modeled computation and transfer energy.
+The three Balanced settings are one scoring rule with three frozen weight vectors, $(1/3,1/3,1/3)$, $(3/5,1/5,1/5)$, and $(1/5,3/5,1/5)$, applied to makespan, energy, and latency after division by positive scales.
+The scales used here, rounded from the freeze file, are \ScaleM\ seconds, \ScaleE\ joules, and \ScaleL\ seconds.
+They were fixed from training and pilot runs before any held-out outcome was inspected.
+
+The learned policy is one deep Q-network.
+Its recorded architecture has 27 inputs, two hidden layers of 64 rectified linear units, and four linear outputs.
+The learning rate is 0.001, the discount is 1, the replay capacity is 1024, and the exploration probability during data collection is 0.1.
+The weight seed is \DqnSeed.
+Training ran for \DqnEpisodes\ complete episodes on the three training instances only.
+The checkpoint is the online weights after the last episode, and held-out inference is greedy.
+The complete-run target is the negative of the mean of the three scaled objectives.
+No second checkpoint was trained after the held-out results were known.
+
+\subsection{Objectives and dominance}
+A run receives objective values only after every task has finished.
+Makespan is the difference between the latest completion and the earliest arrival, in seconds.
+Mean latency is the mean of completion minus arrival, in seconds.
+Task-related energy, in joules, sums modeled computation energy and modeled transfer energy.
+Computation energy uses the declared active-power increment over the compute interval.
+Transfer energy charges upload and return on nonlocal hops.
+Idle baseline power is excluded.
+An incomplete run has a failure record and no three-objective point.
+The held-out archive records \RunCount\ complete runs and a failure count of zero.
+Dominance uses the unrounded stored values.
+The absolute and relative tolerances are both $10^{-9}$.
+Rounding in a figure does not change a label.
+
+\subsection{Held-out design and the version 2 note}
+The frozen design specifies three intensities, \StreamCount\ independent streams at each intensity, and seven configurations on every stream.
+Version 1 of the freeze names the seeds, the scales, the checkpoint rule, the latency ceiling, and the dominance rule.
+It describes the single-instance learned-policy case without naming the stream.
+Version 2, dated 13 November 2026, adds only that missing selection.
+The stream is the first held-out seed already listed in version 1, \texttt{provisional-held\_out-low-3000}.
+The held-out objective values were not used to choose among streams.
+The latency ceiling is the median of the 18 heuristic mean latencies on the three pilot streams, \LatencyCeiling\ seconds.
+Under that ceiling, the case selects the eligible run with minimum task-related energy.
+Identifier order breaks ties.
+If no run is eligible, the case records that none qualifies.
+
+\subsection{Checks and materials}
+The archived rebuild replays the frozen instances through the simulator and recomputes metrics and dominance labels.
+It records \RebuildRuns\ recomputed runs, \MetricMismatches\ metric mismatches, \ParetoMismatches\ Pareto-label mismatches, and \ReplayMismatches\ replay mismatches.
+A separate page check on the low-3000 bundle records selection, tooltip values, axis units, the visible count after hiding Random, the unchanged seven-run reference set, and the exported columns.
+In this paper, repeatable means that the same team with the same setup obtains the same result.
+Reproducible means that a different team, using these same artifacts, obtains the same objective values, labels, and figures.
+
+The numerical claims are rebuilt by \texttt{make\_figures.py} from the two freeze files, the held-out objectives, the Pareto file, and \texttt{summary.json}.
+The script writes the figures and the macros in this source.
+Horizontal jitter in the energy figure uses seed \PaperSeed\ and encodes no data.
+Generative AI assisted the drafting of the prose, the figure script, and the reference formatting.
+The authors checked the reported numbers against those generated macros and are responsible for the claims and the references.
+The figure script and analysis code are under the MIT License.
+The archived runs, the figures, and this text are under CC BY 4.0.
+
+\section{Results}
+\label{sec:results}
+\subsection{Projected and full-space labels}
+On \texttt{provisional-held\_out-low-3000}, the DQN run and the Latency-first run both have makespan \DqnMakespan\ seconds.
+The DQN energy is \DqnEnergy\ joules and the Latency-first energy is \LfEnergy\ joules, so the DQN energy is lower by \EnergyGap\ joules.
+Mean latency is \DqnLatency\ seconds for DQN and \LfLatency\ seconds for Latency-first.
+Figure~\ref{fig:projection} shows the seven runs in each pair.
+In the makespan--energy pair, the equal makespan and the lower DQN energy make \texttt{provisional-held\_out-low-3000-dqn-fixed-8} the witness for the Latency-first run.
+In the three-objective set, that witness is worse on mean latency, so it does not dominate Latency-first.
+The archived full-space label of the Latency-first run is non-dominated.
+The same DQN run is dominated in the energy--latency pair and remains full-space non-dominated on this stream.
+Energy-first is the distant point in the figure, with a much larger makespan and mean latency and a lower task-related energy.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig1_projection.pdf}
+\caption{On \texttt{provisional-held\_out-low-3000}, DQN dominates Latency-first in the makespan--energy pair and does not dominate it in three objectives, because its mean latency is higher. Filled marks are non-dominated in the displayed pair. Open marks are dominated in that pair. The navy square is DQN and the black diamond is Latency-first. Energy-first is the distant point. The reference set is the seven complete runs of this stream.}
+\label{fig:projection}
+\end{figure*}
+
+\subsection{The same run across encodings}
+Figure~\ref{fig:encodings} draws the same seven archived vectors as a scatterplot matrix and as parallel coordinates.
+The navy square and the black diamond are the DQN run and the Latency-first run in both panels.
+The recorded page check selects the Latency-first matrix point and reads makespan \LfMakespan\ seconds, energy \LfEnergy\ joules, and mean latency \LfLatency\ seconds from the matrix, the parallel coordinates, and the three-dimensional view.
+Hiding Random changes the visible count from 7 of 7 to 6 of 7.
+The reference status remains seven complete candidates, and the makespan--energy witness remains the DQN run.
+The exported columns are the stored instance identifier, run identifier, configuration, status, and unrounded objectives.
+Opening a different instance clears the selection.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2_encodings.pdf}
+\caption{The DQN run and the Latency-first run keep the same identity in the scatterplot matrix and the parallel coordinates. Navy squares are the DQN run, black diamonds are the Latency-first run, and grey circles are the other five runs. Each parallel-coordinate axis is positioned within the minimum and maximum of these seven archived runs. The system's compact three-dimensional view uses the same values and is not drawn here, because points in the main cluster occlude one another. The sample is the seven complete runs of \texttt{provisional-held\_out-low-3000}.}
+\label{fig:encodings}
+\end{figure*}
+
+\subsection{Where the checkpoint lies}
+Table~\ref{tab:case} reports DQN minus each heuristic on the prespecified stream.
+Negative means the DQN value is lower.
+On this stream the checkpoint is full-space non-dominated.
+Across the \InstanceCount\ held-out streams it is full-space non-dominated on \Countdqnfixed\ stream, and that stream is the prespecified one.
+Figure~\ref{fig:counts} gives the count for every configuration.
+Random is non-dominated on \Countrandom\ streams, Latency-first on \Countlatencyfirst, Energy-first on \Countenergyfirst, Balanced-equal on \Countbalancedequal, Balanced-makespan on \Countbalancedmakespan, and Balanced-energy on \Countbalancedenergy.
+Of the \Countlatencyfirst\ Latency-first memberships, \Countlatencyfirstlow\ are low load, \Countlatencyfirstmedium\ are medium load, and \Countlatencyfirsthigh\ are high load.
+
+\begin{table}[t]
+\caption{DQN minus each heuristic on \texttt{provisional-held\_out-low-3000}. Units are seconds, joules, and seconds. Negative means the DQN run is lower.}
+\label{tab:case}
+\centering
+\begin{tabular}{lrrr}
+\hline
+Heuristic & Makespan & Energy & Latency \\
+\hline
+\input{generated/case_rows.tex}
+\end{tabular}
+\end{table}
+
+Figure~\ref{fig:energy} shows the \StreamCount\ instance-level energy differences against Latency-first at each load.
+The median is \EmedLow\ joules at low load, \EmedMedium\ joules at medium load, and \EmedHigh\ joules at high load.
+The corresponding interquartile ranges are \EiqrLow, \EiqrMedium, and \EiqrHigh\ joules.
+The sign is \EsignLow\ at low load, \EsignMedium\ at medium load, and \EsignHigh\ at high load.
+Table~\ref{tab:paired} gives the median and interquartile range for every heuristic and every objective.
+Streams are not pooled into one dominance set.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig3_energy.pdf}
+\caption{Task-related energy of DQN minus Latency-first is \EsignLow\ at low load and \EsignHigh\ at high load. Each point is one held-out stream ($n=\StreamCount$ per load). Points are ink; a point above the zero line is positive and a point below it is negative. The black tick is the median. The capped black line is the interquartile range, not a confidence interval. Jitter uses seed \PaperSeed\ and encodes no value.}
+\label{fig:energy}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig4_counts.pdf}
+\caption{This DQN checkpoint is full-space non-dominated in \Countdqnfixed\ of \InstanceCount\ instances. Energy-first and Balanced-energy are non-dominated in every instance. Each count uses that instance's own seven complete runs as the reference set. The counts are not one pooled front.}
+\label{fig:counts}
+\end{figure}
+
+\begin{table*}[t]
+\caption{Median paired difference, DQN minus heuristic, with the interquartile range in parentheses. Each cell uses \StreamCount\ streams. Makespan and mean latency are in seconds. Task-related energy is in joules.}
+\label{tab:paired}
+\centering
+\begin{tabular}{llrrr}
+\hline
+Load & Heuristic & Makespan & Energy & Latency \\
+\hline
+\input{generated/paired_rows.tex}
+\end{tabular}
+\end{table*}
+
+Under the frozen latency ceiling of \LatencyCeiling\ seconds, \MissingCeilingCount\ high-load streams have no eligible run: \MissingCeiling.
+The appendix lists the selected run, or none, for every held-out stream.
+On the prespecified low-3000 stream the minimum-energy eligible run is Balanced-energy.
+
+\section{Discussion}
+The low-3000 case shows why the pair label and the full-space label are different facts.
+DQN is better on the displayed energy comparison and worse on the objective that the pair leaves out.
+The cross-instance count is separate from that case.
+Version 2 selected the first held-out seed before using the outcomes to pick an example, and that seed is also the only stream on which this checkpoint is full-space non-dominated.
+The case is the prespecified inspection.
+The count, \Countdqnfixed\ of \InstanceCount, is the descriptive result for this checkpoint.
+
+The energy comparison with Latency-first changes sign across the three prespecified loads.
+Bandwidth, idle power, and the checkpoint were not given a further experimental factor, so the sign change belongs to this simulator and this checkpoint.
+Energy-first and Balanced-energy are full-space non-dominated on every tested stream.
+That statement means no other tested run dominates them on all three objectives.
+It does not mean that either configuration is lower on every objective.
+Figure~\ref{fig:projection} shows the contrary pattern for Energy-first on makespan and latency.
+
+The related systems explain the boundary of the claim.
+Traveler and the behavioral-line view answer questions about one trace or one cloud profile \cite{sakin2022,muelder2016}.
+PAVED answers how an engineer applies preference to a large computed front \cite{cibulski2020}.
+The checks reported here match Lam and colleagues' algorithm scenario and the inner levels of the nested model \cite{lam2012,munzner2009}.
+They do not show that an external reader interprets a filled mark as non-dominance, or that one encoding is faster or more accurate than another.
+
+The comparison is limited by the frozen setting.
+The tasks are synthetic and independent.
+The topology is three edge nodes and one cloud node, service is FIFO, and assignment is not revised.
+The energy metric excludes idle baseline power, so it is not the electricity of a deployment.
+One weight seed and \DqnEpisodes\ episodes produce one checkpoint.
+A different network, a different seed, or a different reward could land elsewhere, and this archive does not measure that difference.
+Seven points make occlusion and line crossing easy to notice and poor as a ranking of encodings.
+The parallel-coordinate panel positions axes within the seven-run range so that the three units can share a panel.
+A reader who needs the archived magnitude uses the axis labels or the scatterplots.
+
+\section{Conclusion}
+Pairwise scatterplots can show that a run dominates another in the displayed objectives while the third objective removes that dominance, and the view can name the witness run.
+A scatterplot matrix, parallel coordinates, and a compact three-dimensional view can keep that same run identifier, while filtering leaves the seven-run reference set unchanged.
+On the \InstanceCount\ held-out streams, the fixed checkpoint is full-space non-dominated once, and its median task-related energy relative to Latency-first changes from \EsignLow\ at low load to \EsignHigh\ at high load.
+
+\appendices
+\section{Latency ceiling}
+The ceiling is \LatencyCeiling\ seconds.
+The selected identifier is the suffix of the run identifier after the instance identifier.
+Energy is task-related energy in joules.
+
+\begin{table*}[t]
+\caption{Minimum task-related energy among runs at or below the frozen latency ceiling. ``None'' means no run on that stream qualifies.}
+\label{tab:ceiling}
+\centering
+\scriptsize
+\begin{tabular}{llr}
+\hline
+Instance & Selected run & Energy (J) \\
+\hline
+\input{generated/ceiling_rows.tex}
+\end{tabular}
+\end{table*}
+
+\begin{thebibliography}{18}
+\bibitem{sedlmair2012}
+M.~Sedlmair, M.~Meyer, and T.~Munzner, ``Design study methodology: Reflections from the trenches and the stacks,'' \emph{IEEE Trans.\ Vis.\ Comput.\ Graphics}, vol.~18, no.~12, pp.~2431--2440, 2012, doi: 10.1109/TVCG.2012.213.
+% Seed.
+
+\bibitem{munzner2009}
+T.~Munzner, ``A nested model for visualization design and validation,'' \emph{IEEE Trans.\ Vis.\ Comput.\ Graphics}, vol.~15, no.~6, pp.~921--928, 2009, doi: 10.1109/TVCG.2009.111.
+% One hop: cited by Sedlmair, Meyer, and Munzner (2012) as the nested model.
+
+\bibitem{muelder2016}
+C.~Muelder, B.~Zhu, W.~Chen, H.~Zhang, and K.-L.~Ma, ``Visual analysis of cloud computing performance using behavioral lines,'' \emph{IEEE Trans.\ Vis.\ Comput.\ Graphics}, vol.~22, no.~6, pp.~1694--1704, 2016, doi: 10.1109/TVCG.2016.2534558.
+% Seed.
+
+\bibitem{sakin2022}
+S.~A.~Sakin \emph{et al.}, ``Traveler: Navigating task parallel traces for performance analysis,'' \emph{IEEE Trans.\ Vis.\ Comput.\ Graphics}, 2022, doi: 10.1109/TVCG.2022.3209375.
+% One hop: the paper cites Muelder \emph{et al.} (2016) and Sedlmair, Meyer, and Munzner (2012).
+
+\bibitem{cibulski2020}
+L.~Cibulski, H.~Mitterhofer, T.~May, and J.~Kohlhammer, ``PAVED: Pareto front visualization for engineering design,'' \emph{Comput.\ Graph.\ Forum}, vol.~39, no.~3, pp.~405--416, 2020, doi: 10.1111/cgf.13990.
+% One hop: the paper cites Sedlmair, Meyer, and Munzner (2012). Page span from the EuroVis article identified by this DOI.
+
+\bibitem{lam2012}
+H.~Lam, E.~Bertini, P.~Isenberg, C.~Plaisant, and S.~Carpendale, ``Empirical studies in information visualization: Seven scenarios,'' \emph{IEEE Trans.\ Vis.\ Comput.\ Graphics}, vol.~18, no.~9, pp.~1520--1536, 2012, doi: 10.1109/TVCG.2011.279.
+% One hop: cited by Sedlmair, Meyer, and Munzner (2012).
+
+\bibitem{booshehrian2012}
+M.~Booshehrian, T.~M\"oller, R.~M.~Peterman, and T.~Munzner, ``Vismon: Facilitating analysis of trade-offs, uncertainty, and sensitivity in fisheries management decision making,'' \emph{Comput.\ Graph.\ Forum}, vol.~31, no.~3, pp.~1235--1244, 2012, doi: 10.1111/j.1467-8659.2012.03116.x.
+% One hop: cited by Sedlmair, Meyer, and Munzner (2012).
+
+\bibitem{muelder2009}
+C.~Muelder, F.~Gygi, and K.-L.~Ma, ``Visual analysis of inter-process communication for large-scale parallel computing,'' \emph{IEEE Trans.\ Vis.\ Comput.\ Graphics}, vol.~15, no.~6, pp.~1129--1136, 2009.
+% Two hops: Sakin \emph{et al.} (2022) cite this paper and cite Muelder \emph{et al.} (2016).
+
+\bibitem{isaacs2014}
+K.~E.~Isaacs \emph{et al.}, ``State of the art of performance visualization,'' in \emph{EuroVis State-of-the-Art Reports}, 2014, pp.~141--160.
+% Two hops: Sakin \emph{et al.} (2022) cite this report and cite Muelder \emph{et al.} (2016).
+
+\bibitem{li2019}
+J.~K.~Li \emph{et al.}, ``A visual analytics framework for analyzing parallel and distributed computing applications,'' in \emph{IEEE Visualization in Data Science}, 2019, pp.~1--9, doi: 10.1109/VDS48975.2019.8973380.
+% Two hops: Sakin \emph{et al.} (2022) cite this paper and cite Muelder \emph{et al.} (2016).
+
+\bibitem{williams2020}
+K.~Williams, A.~Bigelow, and K.~E.~Isaacs, ``Visualizing a moving target: A design study on task parallel programs in the presence of evolving data and concerns,'' \emph{IEEE Trans.\ Vis.\ Comput.\ Graphics}, vol.~26, no.~1, pp.~1118--1128, 2020, doi: 10.1109/TVCG.2019.2934285.
+% Two hops: Sakin \emph{et al.} (2022) cite this paper and cite Muelder \emph{et al.} (2016).
+
+\bibitem{sigovan2013}
+C.~Sigovan, C.~W.~Muelder, and K.-L.~Ma, ``Visualizing large-scale parallel communication traces using a particle animation technique,'' \emph{Comput.\ Graph.\ Forum}, vol.~32, pp.~141--150, 2013.
+% Two hops: Sakin \emph{et al.} (2022) cite this paper and cite Muelder \emph{et al.} (2016).
+
+\bibitem{inselberg1990}
+A.~Inselberg and B.~Dimsdale, ``Parallel coordinates: A tool for visualizing multi-dimensional geometry,'' in \emph{Proc.\ IEEE Visualization}, 1990, pp.~361--378.
+% Two hops: Cibulski \emph{et al.} (2020) cite this paper and cite Sedlmair, Meyer, and Munzner (2012).
+
+\bibitem{heinrich2013}
+J.~Heinrich and D.~Weiskopf, ``State of the art of parallel coordinates,'' in \emph{Eurographics State-of-the-Art Reports}, 2013, pp.~95--116.
+% Two hops: Cibulski \emph{et al.} (2020) cite this report and cite Sedlmair, Meyer, and Munzner (2012).
+
+\bibitem{johansson2016}
+J.~Johansson and C.~Forsell, ``Evaluation of parallel coordinates: Overview, categorization and guidelines for future research,'' \emph{IEEE Trans.\ Vis.\ Comput.\ Graphics}, vol.~22, no.~1, pp.~579--588, 2016.
+% Two hops: Cibulski \emph{et al.} (2020) cite this paper and cite Sedlmair, Meyer, and Munzner (2012). The citing paper prints the year 2015; the TVCG issue is 22(1).
+
+\bibitem{gratzl2013}
+S.~Gratzl, A.~Lex, N.~Gehlenborg, H.~Pfister, and M.~Streit, ``LineUp: Visual analysis of multi-attribute rankings,'' \emph{IEEE Trans.\ Vis.\ Comput.\ Graphics}, vol.~19, no.~12, pp.~2277--2286, 2013.
+% Two hops: Cibulski \emph{et al.} (2020) cite this paper and cite Sedlmair, Meyer, and Munzner (2012).
+
+\bibitem{pajer2017}
+S.~Pajer, M.~Streit, T.~Torsney-Weir, F.~Spechtenhauser, T.~M\"oller, and H.~Piringer, ``WeightLifter: Visual weight space exploration for multi-criteria decision making,'' \emph{IEEE Trans.\ Vis.\ Comput.\ Graphics}, vol.~23, no.~1, pp.~611--620, 2017.
+% Two hops: Cibulski \emph{et al.} (2020) cite this paper and cite Sedlmair, Meyer, and Munzner (2012).
+
+\bibitem{muhlbacher2018}
+T.~M\"uhlbacher, L.~Linhardt, T.~M\"oller, and H.~Piringer, ``TreePOD: Sensitivity-aware selection of Pareto-optimal decision trees,'' \emph{IEEE Trans.\ Vis.\ Comput.\ Graphics}, vol.~24, no.~1, pp.~174--183, 2018.
+% Two hops: Cibulski \emph{et al.} (2020) cite this paper and cite Sedlmair, Meyer, and Munzner (2012). The citing paper prints 24(1), 2017.
+
+\end{thebibliography}
+
+\end{document}
