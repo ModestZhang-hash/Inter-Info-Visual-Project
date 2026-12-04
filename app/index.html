@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Research prototype for makespan, task-related energy, and latency trade-offs in edge–cloud scheduling.">
+  <title>Scheduling Trade-offs · Overview</title>
+  <script>
+    const query = new URLSearchParams(location.search);
+    const localHash = !location.hash || ["#main-content", "#overview-story", "#paired-runs", "#frequency"].includes(location.hash);
+    if (["#overview-story", "#paired-runs", "#frequency"].includes(location.hash)) {
+      document.documentElement.classList.add("overview-jumped");
+    }
+    if (query.has("bundle") || query.has("instance") || !localHash) {
+      const target = new URL("./3a/", location.href);
+      target.search = location.search;
+      target.hash = location.hash;
+      location.replace(target.href);
+    }
+  </script>
+  <link rel="stylesheet" href="./research.css?v=vortex-9">
+  <script type="module" src="./overview-vortex.mjs?v=vortex-9" fetchpriority="high"></script>
+  <script type="module" src="./overview.mjs?v=vortex-9"></script>
+  <script type="module" src="./compare/compare.mjs"></script>
+</head>
+<body class="research-page">
+  <a class="research-skip" href="#main-content">Skip to content</a>
+  <header class="research-header"><div class="research-header-inner">
+    <a class="research-wordmark" href="./">Scheduling Trade-offs</a>
+    <nav class="research-nav" aria-label="Research site">
+      <a href="./" aria-current="page">Overview</a>
+      <a href="./3a/">Explore</a><a href="./methods/">Methodology</a>
+    </nav>
+  </div></header>
+
+  <main id="main-content">
+    <section class="overview-opening" id="overview-opening" aria-label="Scheduling Trade-offs">
+      <div class="overview-opening-pin">
+        <canvas class="overview-vortex" aria-hidden="true"></canvas>
+        <div class="overview-opening-title">
+          <p class="overview-project-name">Scheduling Trade-offs</p>
+          <p class="overview-project-caption">CPS 5745 · Edge–Cloud Scheduling</p>
+        </div>
+      </div>
+    </section>
+    <section class="overview-intro" aria-labelledby="hero-title">
+      <div class="research-shell overview-story-copy">
+        <p class="research-meta">CPS 5745 · Edge–Cloud Scheduling</p>
+        <h1 id="hero-title">How do scheduling trade-offs change with load?</h1>
+        <p class="hero-lede">Compare makespan, task-related energy, and mean latency on matched workloads. Scroll to move through Low, Medium, and High.</p>
+        <div class="research-actions">
+          <a class="research-button" href="./3a/?instance=provisional-held_out-low-3000">Open workbench</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="overview-story" id="overview-story" aria-label="Energy difference by load">
+      <div class="overview-story-pin">
+        <div class="overview-stage research-shell">
+          <figure class="research-figure overview-energy" aria-labelledby="finding-title">
+            <h2 id="finding-title">Energy difference</h2>
+            <p id="finding-subtitle" class="research-small">DQN − Latency-first · Middle 50% (Q1–Q3) and median</p>
+            <div class="overview-chart" id="overview-chart">
+              <p role="status" class="research-message">Loading held-out results…</p>
+            </div>
+            <p id="overview-chart-hint" class="overview-chart-hint research-small" hidden>Scroll, or choose a load, to compare its paired runs.</p>
+            <figcaption id="overview-caption" class="overview-caption" aria-live="polite">Negative values indicate lower modeled energy for DQN.</figcaption>
+          </figure>
+
+          <div class="overview-compare-column">
+            <p id="compare-status" class="research-message" role="status">Loading held-out results…</p>
+            <div id="compare-results" hidden>
+              <figure class="research-figure" aria-labelledby="difference-heading">
+                <div class="compare-controls" aria-label="Comparison conditions">
+                  <label>Compare DQN with <select id="compare-baseline"></select></label>
+                  <label>Metric <select id="compare-metric"></select></label>
+                </div>
+                <h2 id="difference-heading">Paired differences</h2>
+                <div class="compare-selection" id="load-selection" hidden>
+                  <span id="selected-load-label" role="status"></span>
+                  <button class="compare-jump" id="view-paired-runs" type="button"></button>
+                </div>
+                <ul class="compare-legend" aria-label="Chart legend">
+                  <li><span class="legend-point" aria-hidden="true"></span>Individual workload</li>
+                  <li><span class="legend-median" aria-hidden="true"></span>Median</li>
+                  <li><span class="legend-interval" aria-hidden="true"></span>Middle 50% (Q1–Q3)</li>
+                </ul>
+                <div id="difference-plot" data-point-diameter="16"></div>
+                <p class="research-small point-readout" id="point-readout" role="status">Select a point to show its paired record.</p>
+                <figcaption>Q1–Q3 describes the middle half of the observed differences. <a href="./methods/#paired-differences">Read the comparison method</a>.</figcaption>
+              </figure>
+            </div>
+          </div>
+        </div>
+
+        <div class="overview-progress research-shell" aria-hidden="true">
+          <div class="overview-progress-labels">
+            <span data-load="low">Low</span>
+            <span data-load="medium">Medium</span>
+            <span data-load="high">High</span>
+          </div>
+          <div class="overview-progress-track"><span class="overview-progress-fill"></span></div>
+          <p class="overview-scroll-hint">Scroll</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="research-shell overview-after">
+      <div class="research-sample" data-overview-reveal>
+        <strong>36 held-out workloads</strong><span>7 configurations per workload</span>
+        <a href="./methods/#experimental-design">Experimental design</a>
+      </div>
+
+      <div id="compare-lower" hidden>
+        <section class="compare-details" id="paired-runs" aria-labelledby="paired-heading">
+          <h2 id="paired-heading" tabindex="-1">Paired runs</h2>
+          <p class="research-small">Each row is one workload. Open a pair to see both archived runs in the workbench.</p>
+          <div class="load-buttons" id="paired-loads" aria-label="View paired runs">
+            <button class="research-button" type="button" data-load="low" aria-expanded="false" aria-controls="paired-records">Low</button>
+            <button class="research-button" type="button" data-load="medium" aria-expanded="false" aria-controls="paired-records">Medium</button>
+            <button class="research-button" type="button" data-load="high" aria-expanded="false" aria-controls="paired-records">High</button>
+          </div>
+          <div id="paired-records"></div>
+        </section>
+
+        <section class="compare-frequency" id="frequency" aria-labelledby="frequency-heading">
+          <h2 id="frequency-heading">Full-space non-dominated counts by load</h2>
+          <p class="research-small">Each count uses the seven configurations within the same workload. More than one configuration can be non-dominated. <a href="./methods/#pareto">Read the reference-set rule</a>.</p>
+          <div class="research-table-wrap" tabindex="0" role="region" aria-label="Frequency table">
+            <table class="research-table" aria-labelledby="frequency-heading">
+              <thead><tr><th scope="col">Configuration</th><th scope="col" class="number-cell">Low</th><th scope="col" class="number-cell">Medium</th><th scope="col" class="number-cell">High</th><th scope="col" class="number-cell">Overall</th></tr></thead>
+              <tbody id="frequency-rows"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <nav class="research-route-grid" aria-label="Research paths">
+        <div data-overview-reveal data-reveal-delay="45"><a href="#paired-runs">Paired runs</a><p>Read every workload pair behind the highlighted load, including the two archived run ids.</p></div>
+        <div data-overview-reveal data-reveal-delay="110"><a href="./3a/?instance=provisional-held_out-low-3000">Explore one workload</a><p>Check the linked views, task events, and dominance evidence in the workbench.</p></div>
+        <div data-overview-reveal data-reveal-delay="175"><a href="./methods/">Read the methodology</a><p>Review the simulator, policies, metrics, and dominance rule.</p></div>
+      </nav>
+    </div>
+  </main>
+
+  <footer class="research-shell research-footer">CPS 5745 · Interactive Information Visualization</footer>
+</body>
+</html>

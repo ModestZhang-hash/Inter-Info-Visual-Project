@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Scheduling Trade-offs · Methodology</title>
+  <link rel="stylesheet" href="../research.css?v=brick-1">
+  <script>
+    if (matchMedia("(prefers-reduced-motion: no-preference)").matches) document.documentElement.classList.add("reveal-code");
+  </script>
+</head>
+<body class="research-page">
+  <a class="research-skip" href="#main-content">Skip to content</a>
+  <header class="research-header"><div class="research-header-inner">
+    <a class="research-wordmark" href="../">Scheduling Trade-offs</a>
+    <nav class="research-nav" aria-label="Research site">
+      <a href="../">Overview</a>
+      <a href="../3a/">Explore</a><a href="./" aria-current="page">Methodology</a>
+    </nav>
+  </div></header>
+
+  <main class="research-shell methods-main" id="main-content">
+    <div class="research-title">
+      <p class="research-meta">Evaluation protocol</p>
+      <h1>Methodology</h1>
+      <p>The technical methods used to build the matched runs, the three metrics, and the dominance labels. This project does not propose a new scheduling algorithm or a new chart type.</p>
+    </div>
+    <div class="methods-layout">
+      <nav class="methods-rail" aria-label="On this page">
+        <a href="#experimental-design" aria-current="true">Comparison unit</a>
+        <a href="#simulator">Simulator</a>
+        <a href="#heuristics">Six heuristics</a>
+        <a href="#dqn">Bounded DQN</a>
+        <a href="#metrics">Metrics</a>
+        <a href="#pareto">Dominance</a>
+        <a href="#paired-differences">Paired differences</a>
+        <a href="#reproducibility">Limits and reproducibility</a>
+      </nav>
+      <div class="methods-content">
+        <section id="experimental-design">
+          <h2>Comparison unit</h2>
+          <p>One comparison uses one frozen task stream. The generator writes arrival times, compute demand, and upload and return sizes from a recorded seed. The simulator replays that file and does not resample the task list. All seven configurations on a workload read the same tasks. Training seeds, pilot seeds, and held-out seeds are three disjoint lists.</p>
+          <p>The held-out set is 3 load levels × 12 streams × 7 configurations, which is 252 runs. The archived failure count is 0. The 36 held-out workloads are 12 low, 12 medium, and 12 high.</p>
+          <figure class="method-record">
+            <pre class="method-code"><code><span class="tok-p">{</span>
+  <span class="tok-k">"runs_expected"</span><span class="tok-p">:</span> <span class="tok-n">252</span><span class="tok-p">,</span>
+  <span class="tok-k">"runs_complete"</span><span class="tok-p">:</span> <span class="tok-n">252</span><span class="tok-p">,</span>
+  <span class="tok-k">"failure_count"</span><span class="tok-p">:</span> <span class="tok-n">0</span><span class="tok-p">,</span>
+  <span class="tok-k">"instances"</span><span class="tok-p">:</span> <span class="tok-n">36</span><span class="tok-p">,</span>
+  <span class="tok-k">"intensities"</span><span class="tok-p">: {</span>
+    <span class="tok-k">"low"</span><span class="tok-p">: [</span><span class="tok-n">3000</span><span class="tok-p">,</span> <span class="tok-n">3001</span><span class="tok-p">,</span> <span class="tok-n">3002</span><span class="tok-p">,</span> <span class="tok-n">3003</span><span class="tok-p">,</span> <span class="tok-n">3004</span><span class="tok-p">,</span> <span class="tok-n">3005</span><span class="tok-p">,</span> <span class="tok-n">3006</span><span class="tok-p">,</span> <span class="tok-n">3007</span><span class="tok-p">,</span> <span class="tok-n">3008</span><span class="tok-p">,</span> <span class="tok-n">3009</span><span class="tok-p">,</span> <span class="tok-n">3010</span><span class="tok-p">,</span> <span class="tok-n">3011</span><span class="tok-p">],</span>
+    <span class="tok-k">"medium"</span><span class="tok-p">: [</span><span class="tok-n">3012</span><span class="tok-p">,</span> <span class="tok-n">3013</span><span class="tok-p">,</span> <span class="tok-n">3014</span><span class="tok-p">,</span> <span class="tok-n">3015</span><span class="tok-p">,</span> <span class="tok-n">3016</span><span class="tok-p">,</span> <span class="tok-n">3017</span><span class="tok-p">,</span> <span class="tok-n">3018</span><span class="tok-p">,</span> <span class="tok-n">3019</span><span class="tok-p">,</span> <span class="tok-n">3020</span><span class="tok-p">,</span> <span class="tok-n">3021</span><span class="tok-p">,</span> <span class="tok-n">3022</span><span class="tok-p">,</span> <span class="tok-n">3023</span><span class="tok-p">],</span>
+    <span class="tok-k">"high"</span><span class="tok-p">: [</span><span class="tok-n">3024</span><span class="tok-p">,</span> <span class="tok-n">3025</span><span class="tok-p">,</span> <span class="tok-n">3026</span><span class="tok-p">,</span> <span class="tok-n">3027</span><span class="tok-p">,</span> <span class="tok-n">3028</span><span class="tok-p">,</span> <span class="tok-n">3029</span><span class="tok-p">,</span> <span class="tok-n">3030</span><span class="tok-p">,</span> <span class="tok-n">3031</span><span class="tok-p">,</span> <span class="tok-n">3032</span><span class="tok-p">,</span> <span class="tok-n">3033</span><span class="tok-p">,</span> <span class="tok-n">3034</span><span class="tok-p">,</span> <span class="tok-n">3035</span><span class="tok-p">]</span>
+  <span class="tok-p">}</span>
+<span class="tok-p">}</span></code></pre>
+            <figcaption>Fields from <code>artifacts/workloads/provisional/p10_held_out/index.json</code>.</figcaption>
+          </figure>
+        </section>
+        <section id="simulator">
+          <h2>Simulator</h2>
+          <p>A <a href="https://en.wikipedia.org/wiki/Discrete-event_simulation">discrete-event simulation</a> advances simulated time from one arrival, transfer, or completion to the next, rather than in fixed steps. Each compute server and each transfer channel is one <a href="https://en.wikipedia.org/wiki/FIFO_(computing_and_electronics)">FIFO</a> queue: a task waits until every task ahead of it on that resource has finished.</p>
+          <p>The simulator is a bounded discrete-event model, version <code>topic3-simulator-p2-1</code>. There are four destinations: three edge nodes and one cloud node. <code>edge-0</code> is colocated with the gateway and has no transfer. <code>edge-1</code>, <code>edge-2</code>, and <code>cloud-0</code> require upload before computation and a return transfer afterward.</p>
+          <p>A task is assigned once, on arrival. The policy cannot preempt a task or change its destination later, and it cannot see future arrivals. It sees tasks that have already arrived and the current queues. Each node has one FIFO compute server. Each nonlocal node has one FIFO transfer channel.</p>
+          <figure class="method-record">
+            <pre class="method-code"><code><span class="tok-k">"energy_coefficients"</span><span class="tok-p">: [</span>
+  <span class="tok-p">{</span> <span class="tok-k">"node_id"</span><span class="tok-p">:</span> <span class="tok-s">"edge-0"</span><span class="tok-p">,</span> <span class="tok-k">"compute_capacity_cycles_per_s"</span><span class="tok-p">:</span> <span class="tok-n">2000000000</span><span class="tok-p">,</span> <span class="tok-k">"link_rate_bps"</span><span class="tok-p">:</span> <span class="tok-l">null</span><span class="tok-p">,</span> <span class="tok-k">"transfer_energy_j_per_mb"</span><span class="tok-p">:</span> <span class="tok-l">null</span> <span class="tok-p">},</span>
+  <span class="tok-p">{</span> <span class="tok-k">"node_id"</span><span class="tok-p">:</span> <span class="tok-s">"edge-1"</span><span class="tok-p">,</span> <span class="tok-k">"compute_capacity_cycles_per_s"</span><span class="tok-p">:</span> <span class="tok-n">3000000000</span><span class="tok-p">,</span> <span class="tok-k">"link_rate_bps"</span><span class="tok-p">:</span> <span class="tok-n">30000000</span><span class="tok-p">,</span> <span class="tok-k">"transfer_energy_j_per_mb"</span><span class="tok-p">:</span> <span class="tok-n">0.2</span> <span class="tok-p">},</span>
+  <span class="tok-p">{</span> <span class="tok-k">"node_id"</span><span class="tok-p">:</span> <span class="tok-s">"edge-2"</span><span class="tok-p">,</span> <span class="tok-k">"compute_capacity_cycles_per_s"</span><span class="tok-p">:</span> <span class="tok-n">4000000000</span><span class="tok-p">,</span> <span class="tok-k">"link_rate_bps"</span><span class="tok-p">:</span> <span class="tok-n">30000000</span><span class="tok-p">,</span> <span class="tok-k">"transfer_energy_j_per_mb"</span><span class="tok-p">:</span> <span class="tok-n">0.2</span> <span class="tok-p">},</span>
+  <span class="tok-p">{</span> <span class="tok-k">"node_id"</span><span class="tok-p">:</span> <span class="tok-s">"cloud-0"</span><span class="tok-p">,</span> <span class="tok-k">"compute_capacity_cycles_per_s"</span><span class="tok-p">:</span> <span class="tok-n">8000000000</span><span class="tok-p">,</span> <span class="tok-k">"link_rate_bps"</span><span class="tok-p">:</span> <span class="tok-n">10000000</span><span class="tok-p">,</span> <span class="tok-k">"transfer_energy_j_per_mb"</span><span class="tok-p">:</span> <span class="tok-n">0.3</span> <span class="tok-p">}</span>
+<span class="tok-p">]</span></code></pre>
+            <figcaption>Fields from <code>configs/freeze/design_freeze_v1.json</code>.</figcaption>
+          </figure>
+        </section>
+        <section id="heuristics">
+          <h2>Six heuristics</h2>
+          <p>A <a href="https://en.wikipedia.org/wiki/Heuristic_(computer_science)">heuristic</a> here is a fixed rule. When a task arrives, the rule scores the destinations it can see and picks one. It does not search future assignments, and it does not learn from later outcomes.</p>
+          <p>The six heuristics share one interface, <code>choose(task, observable_state)</code>. Ties keep the fixed node order. The three Balanced settings are declared weightings of one score, not three separate algorithms.</p>
+          <div class="research-table-wrap">
+            <table class="research-table">
+              <thead><tr><th>Configuration</th><th>Rule</th></tr></thead>
+              <tbody>
+                <tr><td>Random</td><td>Choose uniformly among the four feasible destinations. The policy seed is 11.</td></tr>
+                <tr><td>Latency-first</td><td>Choose the destination with the shortest projected end-to-end completion time under the current queues.</td></tr>
+                <tr><td>Energy-first</td><td>Choose the destination with the lowest projected added computation and transfer energy.</td></tr>
+                <tr><td>Balanced-equal</td><td>Normalized score with weights (1/3, 1/3, 1/3) on makespan, energy, and latency.</td></tr>
+                <tr><td>Balanced-makespan</td><td>The same score with weights (0.6, 0.2, 0.2).</td></tr>
+                <tr><td>Balanced-energy</td><td>The same score with weights (0.2, 0.6, 0.2).</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The normalized score keeps each fraction together:</p>
+          <p class="method-formula stack" aria-label="Normalized score equals w sub M times makespan increase over s sub M, plus w sub E times task energy over s sub E, plus w sub L times task latency over s sub L.">
+            <span class="term">score = <em>w</em><sub>M</sub> · makespan increase / <em>s</em><sub>M</sub></span>
+            <span class="term">+ <em>w</em><sub>E</sub> · task energy / <em>s</em><sub>E</sub></span>
+            <span class="term">+ <em>w</em><sub>L</sub> · task latency / <em>s</em><sub>L</sub></span>
+          </p>
+          <p>The scales come only from the Random and Latency-first logs on the three training instances and the three pilot instances. Held-out runs were not used to set them. The frozen names and scales are:</p>
+          <figure class="method-record">
+            <pre class="method-code"><code><span class="tok-p">{</span>
+  <span class="tok-k">"heuristic_configs"</span><span class="tok-p">: [</span><span class="tok-s">"random"</span><span class="tok-p">,</span> <span class="tok-s">"latency-first"</span><span class="tok-p">,</span> <span class="tok-s">"energy-first"</span><span class="tok-p">,</span> <span class="tok-s">"balanced-equal"</span><span class="tok-p">,</span> <span class="tok-s">"balanced-makespan"</span><span class="tok-p">,</span> <span class="tok-s">"balanced-energy"</span><span class="tok-p">],</span>
+  <span class="tok-k">"random_seed"</span><span class="tok-p">:</span> <span class="tok-n">11</span><span class="tok-p">,</span>
+  <span class="tok-k">"balanced_scales"</span><span class="tok-p">: {</span> <span class="tok-k">"s_M"</span><span class="tok-p">:</span> <span class="tok-n">21.242007085004264</span><span class="tok-p">,</span> <span class="tok-k">"s_E"</span><span class="tok-p">:</span> <span class="tok-n">2.655653085448698</span><span class="tok-p">,</span> <span class="tok-k">"s_L"</span><span class="tok-p">:</span> <span class="tok-n">1.6571213496481065</span> <span class="tok-p">}</span>
+<span class="tok-p">}</span></code></pre>
+            <figcaption>Fields from <code>configs/freeze/design_freeze_v1.json</code>.</figcaption>
+          </figure>
+        </section>
+        <section id="dqn">
+          <h2>Bounded DQN</h2>
+          <p><a href="https://en.wikipedia.org/wiki/Q-learning">Q-learning</a> estimates the value of taking an action in a state. A <a href="https://en.wikipedia.org/wiki/Deep_reinforcement_learning">deep Q-network</a> represents that value with a neural network. A target network keeps a delayed copy of the weights so the training target does not change on every update. At held-out time the policy is greedy: it takes the destination with the largest estimated value and does not explore or change weights. <a href="https://www.geeksforgeeks.org/deep-learning/deep-q-learning/">Deep Q-learning</a> on GeeksforGeeks introduces the same ideas; the numbers below are this study’s frozen settings, not that tutorial’s.</p>
+          <p>There is one learned policy. It has two ReLU hidden layers of 64 units and four linear action values, one for each destination. Training uses seed 8, exploration rate <span class="keep">ε = 0.1</span>, learning rate <span class="keep">0.001</span>, and at most 500 complete episodes. After each episode, the online weights are copied to the target network. The checkpoint is the online weights after episode 500. Intermediate checkpoints were not compared. No architecture search was run.</p>
+          <p>The complete-run target uses the same scales:</p>
+          <p class="method-formula" aria-label="R equals negative one third times the sum of M over s sub M, E over s sub E, and L over s sub L.">
+            <span class="term"><em>R</em> = −(1/3) · (<em>M</em> / <em>s</em><sub>M</sub> + <em>E</em> / <em>s</em><sub>E</sub> + <em>L</em> / <em>s</em><sub>L</sub>)</span>
+          </p>
+          <p>The discount is γ = 1, so the step rewards of one complete episode sum to <em>R</em>. Held-out inference is greedy and does not update weights. It uses checkpoint <code>provisional-dqn-seed8-episode500</code>. The network was not retrained from held-out outcomes.</p>
+          <figure class="method-record">
+            <pre class="method-code"><code><span class="tok-k">"dqn"</span><span class="tok-p">: {</span>
+  <span class="tok-k">"policy_config_id"</span><span class="tok-p">:</span> <span class="tok-s">"dqn-fixed"</span><span class="tok-p">,</span>
+  <span class="tok-k">"checkpoint_id"</span><span class="tok-p">:</span> <span class="tok-s">"provisional-dqn-seed8-episode500"</span><span class="tok-p">,</span>
+  <span class="tok-k">"seed"</span><span class="tok-p">:</span> <span class="tok-n">8</span><span class="tok-p">,</span>
+  <span class="tok-k">"epsilon"</span><span class="tok-p">:</span> <span class="tok-n">0.1</span><span class="tok-p">,</span>
+  <span class="tok-k">"gamma"</span><span class="tok-p">:</span> <span class="tok-n">1</span><span class="tok-p">,</span>
+  <span class="tok-k">"learning_rate"</span><span class="tok-p">:</span> <span class="tok-n">0.001</span><span class="tok-p">,</span>
+  <span class="tok-k">"episodes"</span><span class="tok-p">:</span> <span class="tok-n">500</span><span class="tok-p">,</span>
+  <span class="tok-k">"target_sync_rule"</span><span class="tok-p">:</span> <span class="tok-s">"After each training episode, copy online weights to the target network."</span><span class="tok-p">,</span>
+  <span class="tok-k">"checkpoint_rule"</span><span class="tok-p">:</span> <span class="tok-s">"Online weights after episode 500. Intermediate weights were not compared."</span><span class="tok-p">,</span>
+  <span class="tok-k">"inference"</span><span class="tok-p">:</span> <span class="tok-s">"greedy, no weight updates"</span>
+<span class="tok-p">}</span></code></pre>
+            <figcaption>Fields from <code>configs/freeze/design_freeze_v1.json</code>.</figcaption>
+          </figure>
+        </section>
+        <section id="metrics">
+          <h2>Metrics</h2>
+          <p><a href="https://en.wikipedia.org/wiki/Makespan">Makespan</a> is the schedule length: the time from the earliest arrival to the latest completion. Energy and mean latency are the other two objectives. Lower values are preferred for all three, and they are computed only after every task in the instance has completed.</p>
+          <ul>
+            <li><strong>Makespan M (s)</strong> is the latest task completion minus the earliest task arrival.</li>
+            <li><strong>Task-related energy E (J)</strong> sums modeled computation energy and transfer energy for the completed tasks. The continuous idle baseline of devices and networks is excluded.</li>
+            <li><strong>Mean end-to-end latency L (s)</strong> averages, across tasks, completion time minus arrival time.</li>
+          </ul>
+          <p>An independent function recomputes <em>M</em>, <em>E</em>, and <em>L</em> from the task list and the event log. It does not call the simulator’s own totals. A complete run whose stored values disagree with that rebuild is rejected. Dominance uses the unrounded archived values. Both the absolute tolerance and the relative tolerance are <span class="keep">10<sup>−9</sup></span>.</p>
+          <figure class="method-record">
+            <pre class="method-code"><code><span class="tok-k">"numeric_tolerance"</span><span class="tok-p">: {</span> <span class="tok-k">"absolute"</span><span class="tok-p">:</span> <span class="tok-n">1e-09</span><span class="tok-p">,</span> <span class="tok-k">"relative"</span><span class="tok-p">:</span> <span class="tok-n">1e-09</span> <span class="tok-p">}</span></code></pre>
+            <figcaption>Fields from <code>configs/freeze/design_freeze_v1.json</code>.</figcaption>
+          </figure>
+        </section>
+        <section id="pareto">
+          <h2>Dominance</h2>
+          <p>In <a href="https://en.wikipedia.org/wiki/Multi-objective_optimization">multi-objective optimization</a>, one outcome Pareto-dominates another when it is no worse on every objective and strictly better on at least one. The outcomes that no other outcome dominates form the Pareto set for that instance. Leaving an objective out of a projection can change the relation, because the omitted objective may be the one that prevents dominance.</p>
+          <p>Within the seven candidates of one instance, vector <code>x</code> dominates <code>y</code> when <code>x</code> is no larger on every compared objective and strictly smaller on at least one. Identical vectors do not dominate each other. A two-objective projection uses only the two displayed metrics. The full comparison uses all three. When several witnesses exist, the primary witness is the smallest <code>run_id</code> in code-point order. Hiding a configuration changes which runs are drawn. It does not recompute these labels.</p>
+          <p>Each reference set contains the seven configurations from one matching workload. The frequency counts below are full-space non-dominated membership across the 36 held-out workloads. One workload can contribute to more than one configuration.</p>
+          <div class="research-table-wrap">
+            <table class="research-table">
+              <thead><tr><th>Configuration</th><th>Workloads where it is non-dominated</th></tr></thead>
+              <tbody>
+                <tr><td>Energy-first</td><td class="number-cell">36</td></tr>
+                <tr><td>Balanced-energy</td><td class="number-cell">36</td></tr>
+                <tr><td>Balanced-equal</td><td class="number-cell">34</td></tr>
+                <tr><td>Balanced-makespan</td><td class="number-cell">33</td></tr>
+                <tr><td>Latency-first</td><td class="number-cell">27</td></tr>
+                <tr><td>DQN</td><td class="number-cell">1</td></tr>
+                <tr><td>Random</td><td class="number-cell">0</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>The single DQN count is <code>provisional-held_out-low-3000</code>. On that workload, two statements hold together. On the makespan–energy projection, Latency-first is dominated and DQN is a witness: makespan is equal and DQN’s energy is lower. In the full three-objective space, DQN does not dominate Latency-first, because DQN’s mean latency is higher. DQN itself remains non-dominated on this instance.</p>
+          <figure class="method-record">
+            <pre class="method-code"><code><span class="tok-p">{</span>
+  <span class="tok-k">"instance_id"</span><span class="tok-p">:</span> <span class="tok-s">"provisional-held_out-low-3000"</span><span class="tok-p">,</span>
+  <span class="tok-k">"heuristic"</span><span class="tok-p">:</span> <span class="tok-s">"latency-first"</span><span class="tok-p">,</span>
+  <span class="tok-k">"dqn_run_id"</span><span class="tok-p">:</span> <span class="tok-s">"provisional-held_out-low-3000-dqn-fixed-8"</span><span class="tok-p">,</span>
+  <span class="tok-k">"heuristic_run_id"</span><span class="tok-p">:</span> <span class="tok-s">"provisional-held_out-low-3000-latency-first"</span><span class="tok-p">,</span>
+  <span class="tok-k">"makespan_s"</span><span class="tok-p">:</span> <span class="tok-n">0.0</span><span class="tok-p">,</span>
+  <span class="tok-k">"energy_j"</span><span class="tok-p">:</span> <span class="tok-n">-10.20320827300003</span><span class="tok-p">,</span>
+  <span class="tok-k">"mean_latency_s"</span><span class="tok-p">:</span> <span class="tok-n">0.5043255697248389</span>
+<span class="tok-p">}</span></code></pre>
+            <figcaption>One paired row from <code>artifacts/workloads/provisional/p11_analysis/summary.json</code>. Each value is DQN minus Latency-first.</figcaption>
+          </figure>
+        </section>
+        <section id="paired-differences">
+          <h2>Paired differences</h2>
+          <p>Each point is one matched workload. We subtract the heuristic run’s metric from the DQN run’s metric on that same workload. Negative indicates that DQN has the lower value for the selected objective; positive indicates the reverse. On the same low-3000 workload, DQN minus Random is negative for makespan and energy, and positive for mean latency:</p>
+          <figure class="method-record">
+            <pre class="method-code"><code><span class="tok-p">{</span>
+  <span class="tok-k">"instance_id"</span><span class="tok-p">:</span> <span class="tok-s">"provisional-held_out-low-3000"</span><span class="tok-p">,</span>
+  <span class="tok-k">"heuristic"</span><span class="tok-p">:</span> <span class="tok-s">"random"</span><span class="tok-p">,</span>
+  <span class="tok-k">"dqn_run_id"</span><span class="tok-p">:</span> <span class="tok-s">"provisional-held_out-low-3000-dqn-fixed-8"</span><span class="tok-p">,</span>
+  <span class="tok-k">"heuristic_run_id"</span><span class="tok-p">:</span> <span class="tok-s">"provisional-held_out-low-3000-random-11"</span><span class="tok-p">,</span>
+  <span class="tok-k">"makespan_s"</span><span class="tok-p">:</span> <span class="tok-n">-0.7795035933750043</span><span class="tok-p">,</span>
+  <span class="tok-k">"energy_j"</span><span class="tok-p">:</span> <span class="tok-n">-0.5542934752500059</span><span class="tok-p">,</span>
+  <span class="tok-k">"mean_latency_s"</span><span class="tok-p">:</span> <span class="tok-n">0.1692691596205107</span>
+<span class="tok-p">}</span></code></pre>
+            <figcaption>One paired row from <code>artifacts/workloads/provisional/p11_analysis/summary.json</code>. The file keeps every held-out pair; this page shows two.</figcaption>
+          </figure>
+          <p>For each load, Compare shows the individual differences, their median, and the first-to-third quartile interval (Q1–Q3). This interval describes the middle half of the observed differences rather than sampling uncertainty. Each point leads to its two archived runs through the paired records table.</p>
+        </section>
+        <section id="reproducibility">
+          <h2>Limits and reproducibility</h2>
+          <p>The observed trade-offs apply to these simulated workloads, objective definitions, and fixed configurations. The results describe held-out observations from this study.</p>
+          <p>To view the archived results, serve the repository root with Python’s standard library and open <a href="../">the Overview</a>. The viewer reads data already in the repository.</p>
+          <pre class="method-code"><code>python -m http.server 8765 --bind 127.0.0.1</code></pre>
+          <p>The archived rebuild used Python 3.12.14. With an installed Python interpreter, validate the existing archive from the repository root:</p>
+          <pre class="method-code"><code>python -B -m unittest tests.test_p12</code></pre>
+          <figure class="method-record">
+            <pre class="method-code"><code><span class="tok-p">{</span>
+  <span class="tok-k">"python_version"</span><span class="tok-p">:</span> <span class="tok-s">"3.12.14"</span><span class="tok-p">,</span>
+  <span class="tok-k">"checkpoint_id"</span><span class="tok-p">:</span> <span class="tok-s">"provisional-dqn-seed8-episode500"</span><span class="tok-p">,</span>
+  <span class="tok-k">"tolerance_absolute"</span><span class="tok-p">:</span> <span class="tok-n">1e-09</span><span class="tok-p">,</span>
+  <span class="tok-k">"runs_recomputed"</span><span class="tok-p">:</span> <span class="tok-n">252</span><span class="tok-p">,</span>
+  <span class="tok-k">"metric_mismatches"</span><span class="tok-p">: [],</span>
+  <span class="tok-k">"pareto_label_mismatches"</span><span class="tok-p">: [],</span>
+  <span class="tok-k">"replay_event_mismatches"</span><span class="tok-p">: [],</span>
+  <span class="tok-k">"failure_count"</span><span class="tok-p">:</span> <span class="tok-n">0</span><span class="tok-p">,</span>
+  <span class="tok-k">"objectives_match"</span><span class="tok-p">:</span> <span class="tok-l">true</span><span class="tok-p">,</span>
+  <span class="tok-k">"pareto_labels_match"</span><span class="tok-p">:</span> <span class="tok-l">true</span><span class="tok-p">,</span>
+  <span class="tok-k">"replay_matches"</span><span class="tok-p">:</span> <span class="tok-l">true</span>
+<span class="tok-p">}</span></code></pre>
+            <figcaption>Fields from <code>artifacts/workloads/provisional/p12_acceptance/rebuild.json</code>.</figcaption>
+          </figure>
+          <details>
+            <summary>Rebuild the archived results in a separate checkout</summary>
+            <p>These commands regenerate archived outputs. Use the pinned freeze and checkpoint in a separate checkout to keep the original records intact.</p>
+            <pre class="method-code"><code>python scripts/run_p10_held_out.py
+python scripts/run_p11_analysis.py
+python scripts/run_p12_acceptance.py</code></pre>
+          </details>
+          <p>Each block above quotes the fields used in that section. The complete files remain at the paths under the blocks.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <footer class="research-shell research-footer">CPS 5745 · Interactive Information Visualization</footer>
+  <script>
+    const sections = [...document.querySelectorAll(".methods-content section")];
+    const links = [...document.querySelectorAll(".methods-rail a")];
+
+    function headerHeight() {
+      return document.querySelector(".research-header")?.getBoundingClientRect().height ?? 0;
+    }
+
+    function sectionAtReadingLine() {
+      if (window.scrollY <= 4) return sections[0];
+      const line = headerHeight() + 28;
+      let chosen = sections[0];
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top <= line) chosen = section;
+      }
+      return chosen;
+    }
+
+    function mark() {
+      const id = sectionAtReadingLine().id;
+      for (const link of links) {
+        if (link.getAttribute("href") === `#${id}`) link.setAttribute("aria-current", "true");
+        else link.removeAttribute("aria-current");
+      }
+    }
+
+    if (document.documentElement.classList.contains("reveal-code")) {
+      if (!("IntersectionObserver" in window)) document.documentElement.classList.remove("reveal-code");
+      else {
+        const observer = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            entry.target.classList.add("is-visible");
+            observer.unobserve(entry.target);
+          }
+        }, { threshold: 0 });
+        for (const block of document.querySelectorAll(".method-code")) observer.observe(block);
+      }
+    }
+
+    let frame = 0;
+    document.addEventListener("scroll", () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => { frame = 0; mark(); });
+    }, { passive: true });
+    window.addEventListener("hashchange", () => requestAnimationFrame(mark));
+    window.addEventListener("load", mark);
+    mark();
+  </script>
+</body>
+</html>
